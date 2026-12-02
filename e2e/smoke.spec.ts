@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { FAKE_SERVICE_KEY } from "../tests/fake-supabase/handler.ts";
 import { axeClean, loginAs, noHorizontalScroll, shot } from "./helpers";
 
-const SUPABASE_ORIGIN = "http://127.0.0.1:54339";
+const SUPABASE_ORIGIN = `http://127.0.0.1:${process.env.E2E_FAKE_PORT || 54339}`;
 /** Secret variable names from §2.1 that must never reach a browser. */
 const SECRET_NAMES = ["SUPABASE_SERVICE_ROLE_KEY", "CSRF_SECRET", "FIELD_ASSIST_DATA_KEY", "FIELD_ASSIST_HASH_KEY"];
 const PAGES = ["/", "/this-page-does-not-exist"];
