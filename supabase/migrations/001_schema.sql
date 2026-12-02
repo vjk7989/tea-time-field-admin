@@ -3,19 +3,20 @@
 -- Until then no non-owner role can read or write these tables.
 begin;
 
-create extension if not exists citext;
+create schema if not exists extensions;
+create extension if not exists citext with schema extensions;
 
 -- Enums
-create type user_role     as enum ('officer', 'admin');
+create type user_role as enum ('officer', 'admin');
 create type visit_outcome as enum ('order', 'not_converted');
-create type joint_role    as enum ('TSM', 'SSO');
-create type report_via    as enum ('finish', 'auto');
-create type photo_kind    as enum ('checkin_selfie', 'shop_front', 'shop_banner', 'shop_selfie');
+create type joint_role as enum ('TSM', 'SSO');
+create type report_via as enum ('finish', 'auto');
+create type photo_kind as enum ('checkin_selfie', 'shop_front', 'shop_banner', 'shop_selfie');
 
 -- 1. Profiles (1:1 with auth.users; created by trigger on signup)
-create table profiles (
+create table if not exists profiles (
   id         uuid primary key references auth.users on delete cascade,
-  username   citext unique not null check (username::text ~ '^[a-z0-9_.]{3,30}$'),
+  username   extensions.citext unique not null check (username::text ~ '^[a-z0-9_.]{3,30}$'),
   full_name  text not null,
   role       user_role not null default 'officer',
   hq         text,
@@ -24,7 +25,7 @@ create table profiles (
 );
 
 -- 2. Shops
-create table shops (
+create table if not exists shops (
   id              uuid primary key default gen_random_uuid(),
   name            text not null,
   shopkeeper_name text not null,
@@ -38,7 +39,7 @@ create table shops (
 );
 
 -- 3. Attendance (one row per officer per day)
-create table attendance (
+create table if not exists attendance (
   id               uuid primary key default gen_random_uuid(),
   officer_id       uuid not null references profiles on delete restrict,
   work_date        date not null,
@@ -58,7 +59,7 @@ create table attendance (
 );
 
 -- 4. Visits
-create table visits (
+create table if not exists visits (
   id                   uuid primary key default gen_random_uuid(),
   attendance_id        uuid not null references attendance on delete restrict,
   client_key           uuid not null unique,
@@ -74,10 +75,10 @@ create table visits (
   created_at           timestamptz not null default now(),
   check (outcome = 'not_converted' or (order_notes is not null and order_notes ~ '\S'))
 );
-create index on visits (officer_id, created_at);
+create index if not exists visits_officer_id_created_at_idx on visits (officer_id, created_at);
 
 -- 5. Geo-tagged photos
-create table photos (
+create table if not exists photos (
   id                   uuid primary key default gen_random_uuid(),
   officer_id           uuid not null references profiles on delete restrict,
   kind                 photo_kind not null,
@@ -95,7 +96,7 @@ create table photos (
 );
 
 -- 6. Location pings
-create table location_pings (
+create table if not exists location_pings (
   id          bigint generated always as identity primary key,
   officer_id  uuid not null references profiles on delete restrict,
   lat         double precision not null,
@@ -103,15 +104,16 @@ create table location_pings (
   accuracy_m  real,
   recorded_at timestamptz not null default now()
 );
-create index on location_pings (officer_id, recorded_at desc);
+create index if not exists location_pings_officer_id_recorded_at_idx on location_pings (officer_id, recorded_at desc);
 
+drop view if exists officer_last_location;
 create view officer_last_location with (security_invoker = true) as
   select distinct on (officer_id) officer_id, lat, lng, accuracy_m, recorded_at
   from location_pings
   order by officer_id, recorded_at desc;
 
 -- 7. Daily reports
-create table daily_reports (
+create table if not exists daily_reports (
   id         uuid primary key default gen_random_uuid(),
   officer_id uuid not null references profiles on delete restrict,
   work_date  date not null,
@@ -123,7 +125,7 @@ create table daily_reports (
 );
 
 -- Helper for RLS. search_path is empty, so every reference is schema-qualified.
-create function public.is_admin() returns boolean
+create or replace function public.is_admin() returns boolean
   language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin' and active) $$;
 
@@ -132,6 +134,8 @@ $$ select exists (select 1 from public.profiles where id = auth.uid() and role =
 -- SECURITY: raw_user_meta_data is user-controlled (anyone with the anon key can call
 -- /auth/v1/signup with arbitrary metadata), so role is NOT read from it. role comes
 -- only from raw_app_meta_data, which only the service_role key can set.
+drop trigger if exists on_auth_user_created on auth.users;
+drop function if exists public.handle_new_user();
 create function public.handle_new_user() returns trigger
   language plpgsql security definer set search_path = '' as
 $$

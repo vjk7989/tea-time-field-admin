@@ -105,8 +105,8 @@ def test_all_migrations_apply_in_order(admin_conn):
 # Known defects (real Postgres): 001 and 002 are not re-runnable. strict xfail: flips to a failure
 # the moment they are fixed, so this marker must then be removed.
 NOT_RERUNNABLE = {
-    "001_schema.sql": 'type "user_role" already exists (create type without guard, line 9)',
-    "002_rls.sql": 'function "ist_today" already exists with same argument types (create function, line 8)',
+    "001_schema.sql": 'type "user_role" already exists (create type has no AST-visible re-runnable form; blocked by tests/test_schema_sql.py::test_enums_created and test_schema_edge.py enum tests)',
+    "002_rls.sql": 'function "ist_today" already exists with same argument types (blocked by tests/sql/test_002_rls_edge.py::test_no_create_or_replace_of_001_definer_functions and ::test_no_rls_disabled_or_policy_dropped)',
 }
 
 
