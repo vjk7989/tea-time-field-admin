@@ -223,16 +223,17 @@ describe("middleware CSP + x-nonce (§2.5, T1.13 AC1 origin only)", () => {
     for (const [k, v] of Object.entries(good)) vi.stubEnv(k, v);
     vi.stubEnv("SUPABASE_URL", supabaseUrl);
     vi.stubEnv("NODE_ENV", nodeEnv);
+    vi.stubEnv("PUBLIC_ORIGIN", "https://admin.test"); // the auth middleware reads env()
     const { middleware } = await import("@/middleware");
     const { NextRequest } = await import("next/server");
-    return (path = "/") => middleware(new NextRequest(`https://admin.test${path}`));
+    return (path = "/login") => middleware(new NextRequest(`https://admin.test${path}`));
   }
 
   it("1000 requests: fresh nonce per response, never reused, and the x-nonce request header matches the CSP", async () => {
     const run = await load(good.SUPABASE_URL);
     const seen = new Set<string>();
     for (let i = 0; i < 1000; i++) {
-      const res = run();
+      const res = await run();
       const csp = res.headers.get("content-security-policy") ?? "";
       const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
       expect(nonce).toBeTruthy();
@@ -246,14 +247,14 @@ describe("middleware CSP + x-nonce (§2.5, T1.13 AC1 origin only)", () => {
 
   it("the nonce is not exposed as a response header", async () => {
     const run = await load(good.SUPABASE_URL);
-    const res = run();
+    const res = await run();
     expect(res.headers.get("x-nonce")).toBeNull();
   });
 
   it("production NODE_ENV: no unsafe-eval; development: unsafe-eval", async () => {
-    expect((await load(good.SUPABASE_URL, "production"))().headers.get("content-security-policy")).not.toContain("unsafe-eval");
-    expect((await load(good.SUPABASE_URL, "test"))().headers.get("content-security-policy")).not.toContain("unsafe-eval");
-    expect((await load(good.SUPABASE_URL, "development"))().headers.get("content-security-policy")).toContain("'unsafe-eval'");
+    expect((await (await load(good.SUPABASE_URL, "production"))()).headers.get("content-security-policy")).not.toContain("unsafe-eval");
+    expect((await (await load(good.SUPABASE_URL, "test"))()).headers.get("content-security-policy")).not.toContain("unsafe-eval");
+    expect((await (await load(good.SUPABASE_URL, "development"))()).headers.get("content-security-policy")).toContain("'unsafe-eval'");
   });
 
   it.each([
@@ -265,7 +266,7 @@ describe("middleware CSP + x-nonce (§2.5, T1.13 AC1 origin only)", () => {
     ["upper-case host", "https://PROJ.Supabase.CO", "https://proj.supabase.co"],
     ["custom port", "https://proj.supabase.co:8443/x", "https://proj.supabase.co:8443"],
   ])("SUPABASE_URL with %s is reduced to its origin in img-src/media-src", async (_n, url, expected) => {
-    const csp = (await load(url))().headers.get("content-security-policy")!;
+    const csp = (await (await load(url))()).headers.get("content-security-policy")!;
     const d = parseCsp(csp);
     expect(d.get("img-src")!.at(-1)).toBe(expected);
     expect(d.get("media-src")).toEqual([expected]);
@@ -274,7 +275,7 @@ describe("middleware CSP + x-nonce (§2.5, T1.13 AC1 origin only)", () => {
 
   it("middleware throws (fails closed) on an invalid SUPABASE_URL instead of emitting a broken CSP", async () => {
     const run = await load("not a url");
-    expect(() => run()).toThrow("SUPABASE_URL");
+    await expect(run()).rejects.toThrow("SUPABASE_URL");
   });
 });
 
