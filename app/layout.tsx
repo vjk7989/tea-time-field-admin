@@ -30,11 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={poppins.variable}>
       <body>
-        {/* Sidebar shell placeholder; T1.13 adds the nav. */}
-        <div data-slot="sidebar-shell">
-          <aside aria-label="Sidebar" />
-          <div>{children}</div>
-        </div>
+        {children}
       </body>
     </html>
   );

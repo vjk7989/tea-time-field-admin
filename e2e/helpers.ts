@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-const FAKE = "http://127.0.0.1:54339";
+const FAKE = `http://127.0.0.1:${process.env.E2E_FAKE_PORT ?? "54339"}`;
 
 /** Replace the fake Supabase state ({ users, tables, storage }). */
 export async function seed(state: Record<string, unknown>) {
