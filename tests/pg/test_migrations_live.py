@@ -97,7 +97,7 @@ def world(admin_conn, session):
 # ---- migrations ---------------------------------------------------------------------------
 
 def test_all_migrations_apply_in_order(admin_conn):
-    names = ["schema", "rls", "storage", "checkin", "record_visit", "pings", "daily_report", "employee_view", "reports", "analytics", "sales_summary"]
+    names = ["schema", "rls", "storage", "checkin", "record_visit", "pings", "daily_report", "employee_view", "reports", "analytics", "sales_summary", "retention"]
     assert [m.name for m in MIGRATIONS] == [f"{i:03d}_{n}.sql" for i, n in enumerate(names, 1)]
     assert admin_conn.execute("select to_regclass('public.employee_today_v')").fetchone()[0]
 
