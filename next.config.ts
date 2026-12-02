@@ -11,6 +11,7 @@ const staticHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  outputFileTracingRoot: process.cwd(),
   poweredByHeader: false,
   experimental: {
     serverActions: { bodySizeLimit: "100kb" },
