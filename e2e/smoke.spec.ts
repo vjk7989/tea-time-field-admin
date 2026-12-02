@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { FAKE_SERVICE_KEY } from "../tests/fake-supabase/handler.ts";
-import { axeClean, noHorizontalScroll, shot } from "./helpers";
+import { axeClean, loginAs, noHorizontalScroll, shot } from "./helpers";
 
 const SUPABASE_ORIGIN = "http://127.0.0.1:54339";
 /** Secret variable names from §2.1 that must never reach a browser. */
@@ -8,6 +8,7 @@ const SECRET_NAMES = ["SUPABASE_SERVICE_ROLE_KEY", "CSRF_SECRET", "FIELD_ASSIST_
 const PAGES = ["/", "/this-page-does-not-exist"];
 
 test("home renders on both projects", async ({ page }) => {
+  await loginAs(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Field Assist Admin" })).toBeVisible();
   await noHorizontalScroll(page);
@@ -16,6 +17,7 @@ test("home renders on both projects", async ({ page }) => {
 });
 
 test("navigation: sidebar at 1280, tab row at 375, six links, current page marked", async ({ page }, info) => {
+  await loginAs(page);
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Admin" });
   await expect(nav.getByRole("link")).toHaveText(["Overview", "Employees", "Routes", "Visits", "Daily reports", "Analytics"]);
@@ -33,6 +35,7 @@ test("navigation: sidebar at 1280, tab row at 375, six links, current page marke
 
 // ---- §2.13 projects: 375 and 1280 ------------------------------------------------------------------
 test("viewport is 375 (mobile) or 1280 (desktop) and nothing scrolls sideways", async ({ page }, info) => {
+  await loginAs(page);
   const expected = info.project.name === "mobile" ? 375 : 1280;
   expect(page.viewportSize()?.width).toBe(expected);
   for (const path of PAGES) {
@@ -113,6 +116,7 @@ test("CSP nonce is fresh per request and matches every inline and external scrip
 });
 
 test("the page runs under its CSP with no violation reports", async ({ page }) => {
+  await loginAs(page);
   const violations: string[] = [];
   page.on("console", (m) => {
     if (/Content Security Policy|Refused to (load|execute|apply)/i.test(m.text())) violations.push(m.text());

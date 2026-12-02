@@ -1,7 +1,7 @@
 // T1.13 edge cases over HTTP and in the browser: CSP on every response type, nonce freshness at volume,
 // error-page leakage, the 900 px breakpoint, keyboard focus and the sign-out form.
 import { expect, test, type APIResponse } from "@playwright/test";
-import { axeClean, noHorizontalScroll } from "./helpers";
+import { axeClean, loginAs, noHorizontalScroll } from "./helpers";
 
 const SUPABASE_ORIGIN = "http://127.0.0.1:54339";
 
@@ -99,9 +99,10 @@ test.describe("CSP over HTTP", () => {
     });
   }
 
+  // Posted to /login: anonymous POSTs to admin pages are redirected to /login before Next sees the action id.
   test("an unknown Server Action id error response leaks no stack, message or path and still sends the headers", async ({ request }) => {
-    const res = await request.post("/", {
-      headers: { "next-action": "0".repeat(40), "content-type": "text/plain;charset=UTF-8", origin: "http://127.0.0.1:3200" },
+    const res = await request.post("/login", {
+      headers: { "next-action": "0".repeat(40), "content-type": "text/plain;charset=UTF-8", origin: "http://localhost:3200" },
       data: "[]",
       maxRedirects: 0,
     });
@@ -149,6 +150,7 @@ test("the 404 page runs under its CSP with no violations", async ({ page }) => {
 // 'strict-dynamic' trusts scripts created by already-trusted script, so test what the policy must still block:
 // inline event handlers and a nonce-less <script> parsed from markup.
 test("inline event handlers and a nonce-less parsed <script> are blocked by the CSP", async ({ page }) => {
+  await loginAs(page);
   await page.goto("/");
   const ran = await page.evaluate(async () => {
     const w = window as unknown as { __h?: boolean; __p?: boolean };
@@ -169,6 +171,8 @@ test("inline event handlers and a nonce-less parsed <script> are blocked by the 
 
 // ---- sidebar / tab row ---------------------------------------------------------------------------
 test.describe("sidebar shell", () => {
+  test.beforeEach(async ({ page }) => loginAs(page));
+
   test("exactly one link is aria-current, and it is Overview on /", async ({ page }) => {
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Admin" });
@@ -245,9 +249,8 @@ test.describe("sidebar shell", () => {
   });
 
   // §2.3/§2.4: logout is a Server Action (Origin-checked by Next). A plain <form action="/logout"> to a route that
-  // does not exist is neither a Server Action nor token-protected. Expected to fail until T1.5b wires the action.
+  // does not exist is neither a Server Action nor token-protected.
   test("sign-out submits to a Server Action or carries a CSRF token", async ({ page }) => {
-    test.fail(true, "T1.5b: sign-out form currently posts to a non-existent /logout with no Server Action or token");
     await page.goto("/");
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Sign out" }) });
     const hidden = await form.locator('input[type="hidden"]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).name));
