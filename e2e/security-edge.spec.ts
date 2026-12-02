@@ -3,7 +3,7 @@
 import { expect, test, type APIResponse } from "@playwright/test";
 import { axeClean, loginAs, noHorizontalScroll } from "./helpers";
 
-const SUPABASE_ORIGIN = "http://127.0.0.1:54339";
+const SUPABASE_ORIGIN = `http://127.0.0.1:${process.env.E2E_FAKE_PORT || 54339}`;
 
 function directives(res: APIResponse) {
   const header = res.headers()["content-security-policy"];
@@ -102,7 +102,7 @@ test.describe("CSP over HTTP", () => {
   // Posted to /login: anonymous POSTs to admin pages are redirected to /login before Next sees the action id.
   test("an unknown Server Action id error response leaks no stack, message or path and still sends the headers", async ({ request }) => {
     const res = await request.post("/login", {
-      headers: { "next-action": "0".repeat(40), "content-type": "text/plain;charset=UTF-8", origin: "http://localhost:3200" },
+      headers: { "next-action": "0".repeat(40), "content-type": "text/plain;charset=UTF-8", origin: `http://localhost:${process.env.E2E_APP_PORT || 3200}` },
       data: "[]",
       maxRedirects: 0,
     });
