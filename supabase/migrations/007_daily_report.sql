@@ -91,7 +91,7 @@ begin
   return pg_catalog.to_jsonb(v_row);
 end
 $$;
-revoke execute on function public.build_daily_report(uuid, date, public.report_via) from public, anon, authenticated;
+revoke execute on function public.build_daily_report(uuid, date, public.report_via) from public, anon, authenticated, service_role;
 
 create function public.finish_work()
   returns jsonb

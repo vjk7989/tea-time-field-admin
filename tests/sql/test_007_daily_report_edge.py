@@ -901,7 +901,7 @@ def _grants(sql, fn):
 
 
 def check_grants(sql):
-    assert _grants(sql, B) == [(False, ["execute"], {"public", "anon", "authenticated"},
+    assert _grants(sql, B) == [(False, ["execute"], {"public", "anon", "authenticated", "service_role"},
                                    ["public", B], BDR_SIG)], _grants(sql, B)
     assert _grants(sql, F) == [(False, ["execute"], {"public", "anon"}, ["public", F], []),
                                   (True, ["execute"], {"authenticated"}, ["public", F], [])], _grants(sql, F)
@@ -1170,9 +1170,9 @@ MUTATIONS = [
     ("fw_any_day", check_not_started, _m(F, " and a.work_date = public.ist_today()", "")),
     ("fw_end_overwrite", check_end_set_once, _m(F, "coalesce(work_ended_at, pg_catalog.now())", "pg_catalog.now()")),
     # static
-    ("bdr_grant_authenticated", check_grants, _g("from public, anon, authenticated;", "from public, anon;")),
-    ("bdr_granted", check_grants, _g("revoke execute on function public.build_daily_report(uuid, date, public.report_via) from public, anon, authenticated;",
-                                     "revoke execute on function public.build_daily_report(uuid, date, public.report_via) from public, anon, authenticated;\n"
+    ("bdr_grant_authenticated", check_grants, _g("from public, anon, authenticated, service_role;", "from public, anon;")),
+    ("bdr_granted", check_grants, _g("revoke execute on function public.build_daily_report(uuid, date, public.report_via) from public, anon, authenticated, service_role;",
+                                     "revoke execute on function public.build_daily_report(uuid, date, public.report_via) from public, anon, authenticated, service_role;\n"
                                      "grant execute on function public.build_daily_report(uuid, date, public.report_via) to authenticated;")),
     ("fw_grant_anon", check_grants, _g("to authenticated;", "to authenticated, anon;")),
     ("fw_not_revoked", check_grants, _g("revoke execute on function public.finish_work() from public, anon;\n", "")),

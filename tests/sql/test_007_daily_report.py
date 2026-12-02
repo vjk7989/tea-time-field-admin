@@ -36,7 +36,7 @@ def test_definer_search_path_no_dynamic_sql():
 
 def test_grants_builder_not_executable_by_api_roles():
     assert ("revoke execute on function public.build_daily_report(uuid, date, public.report_via) "
-            "from public, anon, authenticated;") in SQL
+            "from public, anon, authenticated, service_role;") in SQL
     assert not re.search(r"^grant .*build_daily_report", SQL, re.M)
     assert "revoke execute on function public.finish_work() from public, anon;" in SQL
     assert "grant execute on function public.finish_work() to authenticated;" in flat(SQL)
