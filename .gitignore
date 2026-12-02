@@ -1,8 +1,22 @@
+# env
 .env
 .env.*
 !.env.example
+
+# python (SQL checks)
 .venv
 __pycache__
 *.pyc
 .pytest_cache
 tests/last-run.log
+
+# node / next
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+test-results
+playwright-report
+*.jks
+*.keystore

@@ -1,0 +1,18 @@
+{
+  "source": "tea-time-field-user",
+  "commit": "824915c74c0b659041cc73d18d6e01e2dc62cf9d",
+  "normalisation": "utf-8, CRLF -> LF, then sha256",
+  "files": {
+    "app/globals.css": "62a9d24107ed8f9073d5c112c7bcf1d4a8a2d39c7cd32b1b2217d370707641c1",
+    "components/tea-time-mark.tsx": "1ecde955ba223f9032e9a59c1552733660ce2e1cd24c44473e664a23e834a674",
+    "components/ui/button.tsx": "96372c2f2c567bc96ed15dbb407a0a57eca10bf8ed86cbffd49080025b1e0ee6",
+    "components/ui/card.tsx": "44fb827ea5c183b0a1b64eedeec29074cd79e225b36bc1be80c154b7e6c59458",
+    "components/ui/dialog.tsx": "9fe47abea7e328081378961966a8be952bc4933ceeb6c28bd2dbdeff0ea167f5",
+    "components/ui/input.tsx": "0f3a410846954e36c8e993b1c8b174cdf6f14ad51eecf8188f2a28b716e6be5e",
+    "components/ui/sheet.tsx": "6ac94b6f4805514cdc50bf0e796fb8990918e991108f29db2f2b4be945479c8b",
+    "components/ui/table.tsx": "10079fd58a69d9d9a75179975d0a877f1eb169ec91c3590d68450c5f5dd30d54",
+    "components/ui/toast.tsx": "79f2b68794d4389a7a0f1c04fbb0856aec173db8900e3dd78b2dbfb811afe4b2",
+    "lib/utils.ts": "d1f1e0d62cb8d8d1e04c26e14de842d8a151f75812d81b046c65b5d1fe8e4b27",
+    "postcss.config.mjs": "030600a0e1d4244c8f8789bf2845060634a55860248bb6194dd35dc0196b4cff"
+  }
+}
