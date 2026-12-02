@@ -34,7 +34,7 @@ describe("bundle secrets", () => {
     const app = join(ROOT, ".next", "server", "app");
     if (existsSync(app)) files.push(...walk(app).filter((f) => f.endsWith(".html")));
     expect(files.length).toBeGreaterThan(0);
-    const values = [...NAMES.map((n) => process.env[n]), "canary-anon-key"].filter((v): v is string => !!v && v.length >= 8);
+    const values = [...NAMES.map((n) => process.env[n]), "canary-anon-key", "canary-gemini-key-0123456789"].filter((v): v is string => !!v && v.length >= 8);
     for (const f of files) {
       const text = readFileSync(f, "latin1");
       for (const n of NAMES) expect(text.includes(n), `${n} in ${f}`).toBe(false);
