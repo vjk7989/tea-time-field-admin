@@ -29,13 +29,39 @@ const ACCOUNTS = [account(1, ADMIN, "admin"), account(2, "field.off", "officer")
 /** Seeded once by e2e/global-setup.ts; specs share it and must not re-seed (parallel workers). */
 export const BASE_STATE = { users: ACCOUNTS.map((a) => a.user), tables: { profiles: ACCOUNTS.map((a) => a.profile) } };
 
-/** Sign in through the login form (the page and its labels arrive with T1.5). */
-export async function loginAs(page: Page, username = ADMIN, password = "password") {
+/** Sign in through the login form (for the specs that test the form itself). */
+export async function loginViaUi(page: Page, username = ADMIN, password = "password") {
   await page.goto("/login");
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   await page.waitForURL((u) => u.pathname !== "/login"); // the session cookie is set once the redirect lands
+}
+
+const COOKIE = "__Host-fa-auth";
+const CHUNK = 3180; // @supabase/ssr MAX_CHUNK_SIZE
+
+/** Sign in without the form: fetch a session from the fake GoTrue and plant it as @supabase/ssr would write it. */
+export async function loginAs(page: Page, username = ADMIN, password = "password") {
+  const res = await fetch(`${FAKE}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: "canary-anon-key", "content-type": "application/json" },
+    body: JSON.stringify({ email: `${username}@${DOMAIN}`, password }),
+  });
+  if (!res.ok) throw new Error(`token for ${username}: ${res.status}`);
+  const value = `base64-${Buffer.from(JSON.stringify(await res.json())).toString("base64url")}`;
+  const parts = value.length <= CHUNK ? [value] : value.match(new RegExp(`.{1,${CHUNK}}`, "g"))!;
+  await page.context().addCookies(
+    parts.map((v, i) => ({
+      name: parts.length === 1 ? COOKIE : `${COOKIE}.${i}`,
+      value: v,
+      domain: "localhost",
+      path: "/",
+      secure: true,
+      httpOnly: true,
+      sameSite: "Lax" as const,
+    })),
+  );
 }
 
 export async function noHorizontalScroll(page: Page) {
