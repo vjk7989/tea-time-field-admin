@@ -1,6 +1,6 @@
 import { TeaTimeMark } from "@/components/tea-time-mark";
 
-// Placeholder home so the app builds; T1.5b replaces it with the login redirect.
+// Placeholder home; the (admin) layout requires an admin session.
 export default function HomePage() {
   return (
     <main className="flex min-h-dvh items-center justify-center gap-3 p-4">

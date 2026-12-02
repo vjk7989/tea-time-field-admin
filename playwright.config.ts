@@ -12,10 +12,11 @@ const key = () => randomBytes(32).toString("base64");
 
 export default defineConfig({
   testDir: "e2e",
+  globalSetup: "./e2e/global-setup.ts",
   outputDir: "test-results/artifacts",
   fullyParallel: true,
   reporter: "list",
-  use: { baseURL: `http://127.0.0.1:${APP}`, channel: "chrome" },
+  use: { baseURL: `http://localhost:${APP}`, channel: "chrome" },
   projects: [
     { name: "mobile", use: { ...devices["Pixel 7"], channel: "chrome", viewport: { width: 375, height: 812 }, hasTouch: true } },
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
