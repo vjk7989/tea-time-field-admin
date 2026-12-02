@@ -9,6 +9,8 @@ const FAKE = process.env.E2E_FAKE_PORT ?? "54339";
 
 // Valid-shaped throwaway keys (base64 of 32 random bytes), generated per config load.
 const key = () => randomBytes(32).toString("base64");
+// Workers re-load this config; the env var carries the data key to them so specs can encrypt fixtures for the app.
+process.env.E2E_DATA_KEY ??= key();
 
 export default defineConfig({
   testDir: "e2e",
@@ -38,7 +40,7 @@ export default defineConfig({
         SUPABASE_SERVICE_ROLE_KEY: "canary-service-key", // = FAKE_SERVICE_KEY in the fake
         PUBLIC_ORIGIN: `http://localhost:${APP}`,
         CSRF_SECRET: key(),
-        FIELD_ASSIST_DATA_KEY: key(),
+        FIELD_ASSIST_DATA_KEY: process.env.E2E_DATA_KEY,
         FIELD_ASSIST_HASH_KEY: key(),
       },
     },

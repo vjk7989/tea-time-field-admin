@@ -115,6 +115,7 @@ test.describe("range parameter", () => {
 
 test.describe("RPC errors", () => {
   test.describe.configure({ mode: "serial" });
+  test.skip(() => test.info().project.name !== "desktop", "global stub is shared across projects");
   test.beforeEach(async ({ page }) => loginAs(page));
 
   for (const message of ["not_admin", "some_unknown_failure at http://127.0.0.1/secret"]) {

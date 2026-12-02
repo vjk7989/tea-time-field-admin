@@ -6,7 +6,7 @@ import { AdminNav } from "./admin-nav";
 // Slot for the "Daily reports" unread badge; T3.5b replaces this with the lazily imported component.
 const UnreadBadge = () => null;
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({ children, drawer }: { children: React.ReactNode; drawer: React.ReactNode }) {
   await requireAdmin();
   return (
     <div data-slot="sidebar-shell" className="mx-auto grid min-h-dvh max-w-[1600px] gap-4 p-3 min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:p-4">
@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </form>
       </aside>
       <div>{children}</div>
+      {drawer}
     </div>
   );
 }
