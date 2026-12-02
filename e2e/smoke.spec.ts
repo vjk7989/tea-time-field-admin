@@ -15,6 +15,22 @@ test("home renders on both projects", async ({ page }) => {
   await shot(page, "smoke-home");
 });
 
+test("navigation: sidebar at 1280, tab row at 375, six links, current page marked", async ({ page }, info) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Admin" });
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Employees", "Routes", "Visits", "Daily reports", "Analytics"]);
+  await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  const tops = await nav.getByRole("link").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+  if (info.project.name === "desktop") {
+    await expect(nav).toBeVisible();
+    expect(new Set(tops).size).toBe(6); // stacked vertically
+  } else {
+    expect(new Set(tops).size).toBe(1); // one row
+  }
+  await noHorizontalScroll(page);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
 // ---- §2.13 projects: 375 and 1280 ------------------------------------------------------------------
 test("viewport is 375 (mobile) or 1280 (desktop) and nothing scrolls sideways", async ({ page }, info) => {
   const expected = info.project.name === "mobile" ? 375 : 1280;
@@ -59,7 +75,6 @@ function cspOf(header: string | undefined) {
 }
 
 test("CSP: admin directives, frame-ancestors 'none', no unsafe-eval or unsafe-inline scripts", async ({ request }) => {
-  test.fixme(true, "enabled by T1.13 middleware");
   const res = await request.get("/");
   const csp = cspOf(res.headers()["content-security-policy"]);
   expect(csp.get("default-src")).toEqual(["'none'"]);
@@ -82,7 +97,6 @@ test("CSP: admin directives, frame-ancestors 'none', no unsafe-eval or unsafe-in
 });
 
 test("CSP nonce is fresh per request and matches every inline and external script", async ({ request }) => {
-  test.fixme(true, "enabled by T1.13 middleware");
   const nonces: string[] = [];
   for (let i = 0; i < 2; i++) {
     const res = await request.get("/");
@@ -109,7 +123,6 @@ test("the page runs under its CSP with no violation reports", async ({ page }) =
 });
 
 test("the app cannot be framed (X-Frame-Options and frame-ancestors on the 404 page too)", async ({ request }) => {
-  test.fixme(true, "enabled by T1.13 middleware");
   const res = await request.get("/this-page-does-not-exist");
   expect(res.status()).toBe(404);
   expect(res.headers()["x-frame-options"]).toBe("DENY");

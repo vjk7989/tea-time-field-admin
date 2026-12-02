@@ -197,9 +197,9 @@ describe("admin app/layout.tsx", () => {
     expect(src).toMatch(/headers\(\)\)\.get\("x-nonce"\)/);
   });
 
-  it("has the sidebar shell placeholder and no nav yet (T1.13)", () => {
-    expect(src).toMatch(/data-slot="sidebar-shell"/);
-    expect(src).not.toMatch(/<nav|href=/);
+  it("leaves the sidebar shell to app/(admin)/layout.tsx (T1.13)", () => {
+    expect(src).not.toMatch(/<nav|href=|sidebar-shell/);
+    expect(readFileSync(join(root, "app/(admin)/layout.tsx"), "utf8")).toMatch(/data-slot="sidebar-shell"/);
   });
 
   const render = async () => {
@@ -208,13 +208,12 @@ describe("admin app/layout.tsx", () => {
     return renderToStaticMarkup(el);
   };
 
-  it("renders lang, font variable, sidebar shell and children; asks for x-nonce", async () => {
+  it("renders lang, font variable and children; asks for x-nonce", async () => {
     nonceGet.mockClear();
     const html = await render();
     expect(nonceGet).toHaveBeenCalledWith("x-nonce");
     expect(html).toMatch(/<html[^>]*lang="en"/);
     expect(html).toContain("poppins-var");
-    expect(html).toContain('data-slot="sidebar-shell"');
     expect(html).toContain("<p>child-content</p>");
     expect(html).not.toMatch(/<script|<style/);
     expect(html).not.toContain("n0nce-SHOULD-NOT-LEAK");
@@ -227,9 +226,9 @@ describe("admin app/layout.tsx", () => {
   });
 });
 
-describe("admin app/page.tsx placeholder", () => {
+describe("admin app/(admin)/page.tsx placeholder", () => {
   it("renders the heading and a decorative TeaTimeMark", async () => {
-    const { default: HomePage } = await import("@/app/page");
+    const { default: HomePage } = await import("@/app/(admin)/page");
     const html = renderToStaticMarkup(createElement(HomePage));
     expect(html).toMatch(/<main[^>]*>/);
     expect(html).toMatch(/<h1[^>]*>Field Assist Admin<\/h1>/);
