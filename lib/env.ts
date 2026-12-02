@@ -38,8 +38,8 @@ const build = () =>
   FIELD_ASSIST_HASH_KEY: b64Bytes(32),
   SUPABASE_SERVICE_ROLE_KEY: text,
   PUBLIC_ORIGIN: optional(text.refine((v) => originOk(v))),
-  GEMINI_API_KEY: optional(text),
-  GEMINI_MODEL: optional(text.regex(/^[a-z0-9][a-z0-9.-]{0,63}$/)),
+  GEMINI_API_KEY: optional(text.refine((v) => !/[\s\x00-\x1f\x7f]/.test(v))),
+  GEMINI_MODEL: optional(text.regex(/^[a-z0-9][a-z0-9.-]{0,63}$/).refine((v) => !v.includes(".."))),
   });
 
 export type Env = z.infer<ReturnType<typeof build>>;
@@ -49,6 +49,7 @@ export function env(source: Record<string, string | undefined> = process.env): E
   const prod = source.NODE_ENV === "production";
   const r = build().safeParse(source);
   if (r.success && prod && !r.data.PUBLIC_ORIGIN) throw new Error("Missing or invalid env: PUBLIC_ORIGIN");
+  if (r.success && r.data.GEMINI_API_KEY && !r.data.GEMINI_MODEL) throw new Error("Missing or invalid env: GEMINI_MODEL");
   if (r.success) return r.data;
   const names = [...new Set(r.error.issues.map((i) => String(i.path[0])))];
   throw new Error(`Missing or invalid env: ${names.join(", ")}`);
@@ -59,4 +60,10 @@ export function supabaseOrigin(source: Record<string, string | undefined> = proc
   const v = (source.SUPABASE_URL ?? "").trim();
   if (!urlOk(v)) throw new Error("Missing or invalid env: SUPABASE_URL");
   return new URL(v).origin;
+}
+
+/** The assistant is on only when a (non-blank) key and a valid model are both set. */
+export function assistantEnabled(source: Record<string, string | undefined> = process.env): boolean {
+  const e = env(source);
+  return !!e.GEMINI_API_KEY && !!e.GEMINI_MODEL;
 }
