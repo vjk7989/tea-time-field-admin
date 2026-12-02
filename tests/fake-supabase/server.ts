@@ -8,6 +8,14 @@ export const FAKE_PORT = 54339;
 
 export function startServer(port = FAKE_PORT) {
   const fake = createFake();
+  // Canned RPC responses set over HTTP (POST /__fake/rpc-stub/<name> with {result} or {error:{message}}).
+  // They survive /__fake/reset so specs can register them once in beforeAll.
+  const stubs = new Map<string, { result?: unknown; error?: { message?: string } }>();
+  const register = (name: string, stub: { result?: unknown; error?: { message?: string } }) =>
+    fake.rpc(name, () => {
+      if (stub.error) throw new Error(stub.error.message ?? "stub_error");
+      return stub.result;
+    });
   const server = createServer(async (req, res) => {
     try {
       const chunks: Buffer[] = [];
@@ -23,6 +31,17 @@ export function startServer(port = FAKE_PORT) {
           res.writeHead(204).end();
         } else if (route === "/__fake/reset" && req.method === "POST") {
           fake.reset();
+          for (const [name, stub] of stubs) register(name, stub);
+          res.writeHead(204).end();
+        } else if (route.startsWith("/__fake/rpc-stub/") && req.method === "POST") {
+          const name = route.slice("/__fake/rpc-stub/".length);
+          if (!/^[a-z_][a-z0-9_]*$/.test(name)) {
+            res.writeHead(400).end();
+            return;
+          }
+          const stub = JSON.parse(body.toString("utf8") || "{}");
+          stubs.set(name, stub);
+          register(name, stub);
           res.writeHead(204).end();
         } else {
           res.writeHead(404).end();
