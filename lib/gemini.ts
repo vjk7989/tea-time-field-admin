@@ -9,6 +9,12 @@ export type ModelTurn = { text: string | null; calls: { name: string; args: Reco
 export const TEXT_CAP = 4000;
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
+/** GEMINI_FAKE_URL is a test-only override: honoured outside production, or when E2E=1. */
+function baseUrl(): string {
+  const fake = process.env.GEMINI_FAKE_URL;
+  return fake && (process.env.NODE_ENV !== "production" || process.env.E2E === "1") ? fake : BASE;
+}
+
 type Reason = "timeout" | "rate_limited" | "error" | "blocked";
 
 /** The message is fixed per reason: it never carries the response body, the URL or the key. */
@@ -43,7 +49,7 @@ export async function generate(opts: {
   const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 20_000);
   let json: unknown;
   try {
-    const res = await (opts.fetchImpl ?? fetch)(`${BASE}/${e.GEMINI_MODEL}:generateContent`, {
+    const res = await (opts.fetchImpl ?? fetch)(`${baseUrl()}/${e.GEMINI_MODEL}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": e.GEMINI_API_KEY },
       body: JSON.stringify(body),

@@ -1,5 +1,7 @@
+import { AssistantPanel } from "@/components/assistant-panel";
 import { TeaTimeMark } from "@/components/tea-time-mark";
 import { requireAdmin } from "@/lib/auth";
+import { assistantEnabled } from "@/lib/env";
 import { logout } from "../(auth)/login/actions";
 import { AdminNav } from "./admin-nav";
 
@@ -22,7 +24,10 @@ export default async function AdminLayout({ children, drawer }: { children: Reac
           </button>
         </form>
       </aside>
-      <div>{children}</div>
+      <div>
+        {children}
+        {assistantEnabled() && <AssistantPanel />}
+      </div>
       {drawer}
     </div>
   );
