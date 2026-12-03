@@ -227,13 +227,13 @@ describe("admin app/layout.tsx", () => {
   });
 });
 
-describe("admin app/(admin)/page.tsx placeholder", () => {
-  it("renders the heading and a decorative TeaTimeMark", async () => {
+describe("admin app/(admin)/page.tsx overview", () => {
+  it("renders the Overview heading", async () => {
+    vi.doMock("@/lib/supabase/server", () => ({ createSupabase: async () => ({}) }));
+    vi.doMock("@/lib/live", () => ({ loadLive: async () => [] }));
     const { default: HomePage } = await import("@/app/(admin)/page");
-    const html = renderToStaticMarkup(createElement(HomePage));
+    const html = renderToStaticMarkup(await HomePage());
     expect(html).toMatch(/<main[^>]*>/);
-    expect(html).toMatch(/<h1[^>]*>Field Assist Admin<\/h1>/);
-    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
-    expect(html).not.toMatch(/role="img"/);
+    expect(html).toMatch(/<h1[^>]*>Overview<\/h1>/);
   });
 });

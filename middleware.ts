@@ -74,6 +74,12 @@ export async function middleware(req: NextRequest) {
   if (user.app_metadata?.role !== "admin") {
     await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
     for (const c of req.cookies.getAll()) if (c.name.startsWith(AUTH_COOKIE)) res.cookies.set(c.name, "", forceCookieOptions({ maxAge: 0 }));
+    if (path === "/api" || path.startsWith("/api/")) {
+      // API callers never get a redirect; the cleared auth cookies travel with the 401.
+      const r = new NextResponse(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json", "Content-Security-Policy": csp } });
+      for (const c of res.cookies.getAll()) r.cookies.set(c);
+      return r;
+    }
     return go("/login?e=role");
   }
   return res;
