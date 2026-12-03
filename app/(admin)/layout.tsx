@@ -24,7 +24,13 @@ export default async function AdminLayout({ children, drawer }: { children: Reac
       </aside>
       <div>
         {children}
-        {assistantEnabled() && <AssistantPanel />}
+        {assistantEnabled() && (
+          <>
+            {/* Bottom room for the floating button; rendered here so nothing shifts when the lazy chunk arrives. */}
+            <div aria-hidden="true" className="h-20" />
+            <AssistantPanel />
+          </>
+        )}
       </div>
       {drawer}
     </div>

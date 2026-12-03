@@ -42,8 +42,6 @@ export function AssistantPanelBody() {
 
   return (
     <>
-      {/* Keeps the floating button off the last table rows. */}
-      <div aria-hidden="true" className="h-20" />
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger className="fixed bottom-4 right-4 z-[1100] inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground shadow-lg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <MessageCircle className="size-5" aria-hidden="true" />
@@ -62,7 +60,7 @@ export function AssistantPanelBody() {
                 <X className="size-5" aria-hidden="true" />
               </Dialog.Close>
             </div>
-            <div role="log" aria-live="polite" aria-label="Conversation" className="flex min-h-40 flex-1 flex-col gap-2 overflow-y-auto p-4">
+            <div role="log" aria-live="polite" aria-label="Conversation" className="flex min-h-40 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden p-4">
               {msgs.length === 0 && (
                 <div className="flex flex-col gap-2">
                   <p className="text-sm text-muted-foreground">Try one of these:</p>
@@ -74,15 +72,15 @@ export function AssistantPanelBody() {
                 </div>
               )}
               {msgs.map((m, i) => (
-                <div key={i} className={m.who === "me" ? "self-end" : "self-start"}>
-                  <p className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${m.who === "me" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
+                <div key={i} className={`min-w-0 max-w-full ${m.who === "me" ? "self-end" : "self-start"}`}>
+                  <p className={`whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm ${m.who === "me" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
                     <span className="sr-only">{m.who === "me" ? "You: " : "Assistant: "}</span>
                     {m.text}
                   </p>
                   {m.choices && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {m.choices.map((c) => (
-                        <button key={c.label} type="button" disabled={pending} onClick={() => send(c.text)} className="min-h-11 rounded-full border border-border px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-45">
+                        <button key={c.label} type="button" disabled={pending} onClick={() => send(c.text)} className="min-h-11 max-w-full [overflow-wrap:anywhere] rounded-full border border-border px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-45">
                           {c.label}
                         </button>
                       ))}
