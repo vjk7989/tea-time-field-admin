@@ -161,7 +161,7 @@ test("enabled: the button exists and its chunk loads", async ({ page }) => {
 test("disabled: no button, no dialog, and no chunk containing the panel is loaded", async ({ page }) => {
   await loginAs(page);
   const bodies = await jsBodies(page, `${OFF_ORIGIN}/`);
-  await expect(page.getByRole("heading", { name: "Field Assist Admin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask" })).toHaveCount(0);
   expect(bodies.length).toBeGreaterThan(0);
   expect(bodies.some((b) => b.includes("Ask the assistant") || b.includes("Try one of these"))).toBe(false);

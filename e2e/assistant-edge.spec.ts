@@ -349,12 +349,13 @@ test.describe("assistant disabled (no Gemini env)", () => {
   test("the page's last content ends where the shell does: no blank band at the bottom", async ({ page }) => {
     await loginAs(page);
     await page.goto(`${OFF_ORIGIN}/`);
-    const gap = await page.evaluate(() => {
+    // The page's own content is the column's last child: no spacer or other trailing element is left behind.
+    // (A geometric check is not used: the grid row stretches to the viewport when a page is shorter than it.)
+    const tail = await page.evaluate(() => {
       const col = document.querySelector('[data-slot="sidebar-shell"] > div')!;
-      const last = col.lastElementChild!;
-      return col.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+      return { tag: col.lastElementChild?.tagName, spacers: col.querySelectorAll(':scope > [aria-hidden="true"]').length };
     });
-    expect(gap).toBeLessThanOrEqual(1);
+    expect(tail).toEqual({ tag: "MAIN", spacers: 0 });
   });
 });
 
