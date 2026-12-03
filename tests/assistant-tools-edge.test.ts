@@ -514,7 +514,13 @@ describe("failure paths: {error}, never a throw, never a write", () => {
       throw new Error("db exploded");
     };
     const throwing = { from: boom, rpc: boom } as unknown as SupabaseClient;
-    const rejecting = { from: () => Promise.reject(new Error("x")), rpc: () => Promise.reject(new Error("timeout")) } as unknown as SupabaseClient;
+    // runTool never awaits from()'s result (it calls .select on it), so mark the rejection handled.
+    const rejected = () => {
+      const p = Promise.reject(new Error("x"));
+      p.catch(() => undefined);
+      return p;
+    };
+    const rejecting = { from: rejected, rpc: () => Promise.reject(new Error("timeout")) } as unknown as SupabaseClient;
     for (const db of [throwing, rejecting]) {
       const ctx = { db, today: TODAY, resolvedIds: new Set<string>() };
       expect(await runTool("resolve_officer", { query: "ravi" }, ctx)).toEqual({ error: "error" });
