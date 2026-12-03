@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { DataTable, type Column } from "@/components/ui/table";
 import type { PanelData, ReportRow } from "@/lib/reports";
 import { openReport } from "./actions";
@@ -28,6 +28,12 @@ export function ReportPanel({ rows, date }: { rows: ReportRow[]; date: string })
       setRead((s) => new Set(s).add(row.reportId!));
     });
 
+  const close = () => {
+    const id = opened?.row.reportId;
+    setOpened(null);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-report-id="${id}"]`)?.focus());
+  };
+
   const isUnread = (r: ReportRow) => r.unread && !read.has(r.reportId!);
   const columns: Column<ReportRow>[] = [
     {
@@ -38,6 +44,7 @@ export function ReportPanel({ rows, date }: { rows: ReportRow[]; date: string })
           {r.reportId ? (
             <button
               type="button"
+              data-report-id={r.reportId}
               onClick={() => open(r)}
               disabled={pending}
               className="inline-flex min-h-11 items-center text-left font-[inherit] text-brand-deep underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -74,12 +81,14 @@ export function ReportPanel({ rows, date }: { rows: ReportRow[]; date: string })
           {error}
         </p>
       ) : null}
-      {opened ? <Detail o={opened} date={date} /> : null}
+      {opened ? <Detail key={opened.row.reportId} o={opened} date={date} onClose={close} /> : null}
     </>
   );
 }
 
-function Detail({ o, date }: { o: Opened; date: string }) {
+function Detail({ o, date, onClose }: { o: Opened; date: string; onClose: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   const { row, panel } = o;
   const totals: [string, string][] = [
     ["Visits", panel.totals.visits],
@@ -96,8 +105,8 @@ function Detail({ o, date }: { o: Opened; date: string }) {
     { key: "value", header: "Value", cell: (v) => v.value },
   ];
   return (
-    <section aria-labelledby="report-title" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-      <h2 id="report-title" className="text-lg font-semibold">
+    <section aria-labelledby="report-title" onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+      <h2 id="report-title" ref={heading} tabIndex={-1} className="text-lg font-semibold focus:outline-none">
         {row.officer} · {panel.date || date}
       </h2>
       <p className="text-sm text-muted-foreground">
@@ -121,6 +130,9 @@ function Detail({ o, date }: { o: Opened; date: string }) {
             Open route
           </Link>
         ) : null}
+        <button type="button" onClick={onClose} className="min-h-11 rounded-md border border-input px-4 font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          Close
+        </button>
         <button type="button" onClick={() => window.print()} className="min-h-11 rounded-md border border-input px-4 font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
           Print / Save as PDF
         </button>

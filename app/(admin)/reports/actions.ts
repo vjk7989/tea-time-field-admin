@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAdmin } from "@/lib/auth";
+import { assertSameOrigin, requireAdmin } from "@/lib/auth";
 import { isReportId, panelFrom, type PanelData } from "@/lib/reports";
 import { createSupabase } from "@/lib/supabase/server";
 
@@ -9,6 +9,7 @@ export type OpenResult = { ok: true; panel: PanelData } | { ok: false; error: st
 /** Marks the report read (once) and returns the panel data. Next's built-in Origin check guards the call. */
 export async function openReport(id: string): Promise<OpenResult> {
   await requireAdmin();
+  await assertSameOrigin();
   if (!isReportId(id)) return { ok: false, error: "That report id is not valid." };
   const db = await createSupabase();
   const { data, error } = await db.rpc("mark_report_read", { p_id: id.toLowerCase() });
