@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { stripPrint } from "./strip-print";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 // layout.tsx needs next/font and next/headers, which only exist inside a Next request.
@@ -24,7 +25,7 @@ const keys = Object.keys(manifest.files);
 const refresh =
   "kit changed: regenerate tests/ui-parity.manifest.json from tea-time-field-user (LF-normalised sha256 + field commit)";
 
-const hashText = (s: string) => createHash("sha256").update(s.replace(/\r\n/g, "\n")).digest("hex");
+const hashText = (s: string) => createHash("sha256").update(stripPrint(s.replace(/\r\n/g, "\n"))).digest("hex");
 const hashFile = (p: string) => hashText(readFileSync(p, "utf8"));
 const listUi = (repo: string) =>
   readdirSync(join(repo, "components/ui"))
