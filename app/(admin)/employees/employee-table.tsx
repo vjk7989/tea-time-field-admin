@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -23,7 +24,8 @@ function adoptNonce() {
 const STATUS_LABEL: Record<Status, string> = { not_checked_in: "Not checked in", checked_in: "Checked in", working: "Working", finished: "Finished" };
 const PILL: Record<Status, "default" | "pending" | "success"> = { not_checked_in: "default", checked_in: "pending", working: "success", finished: "default" };
 
-const columns: Column<EmployeeRow>[] = [
+/** The open Manage sheet is keyed by officer id in EmployeeTable (not by row position), so a refresh that inserts rows cannot re-point it. */
+const makeColumns = (onManage: (id: string) => void): Column<EmployeeRow>[] => [
   {
     key: "officer",
     header: "Officer",
@@ -48,7 +50,7 @@ const columns: Column<EmployeeRow>[] = [
         <span className="flex items-center gap-2">
           {r.checkin.selfieUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- signed URL, never next/image (N-12)
-            <img src={r.checkin.selfieUrl} alt={`Check-in selfie of ${r.officer}`} width={36} height={36} loading="lazy" className="size-9 rounded-full object-cover" />
+            <img src={r.checkin.selfieUrl} alt={`Check-in selfie of ${r.officer}`} width={32} height={32} loading="lazy" className="size-8 shrink-0 rounded-full object-cover" />
           ) : null}
           {r.checkin.time}
         </span>
@@ -68,10 +70,18 @@ const columns: Column<EmployeeRow>[] = [
       </Link>
     ),
   },
-  { key: "actions", header: "Account", cell: (r) => <OfficerRowActions id={r.id} username={r.username} active={r.active} /> },
+  { key: "actions", header: "Account", cell: (r) => (
+      <Button variant="outline" size="sm" data-manage-id={r.id} onClick={() => onManage(r.id)}>
+        Manage<span className="sr-only"> {r.username}</span>
+      </Button>
+    ),
+  },
 ];
 
 export function EmployeeTable({ rows }: { rows: EmployeeRow[] }) {
+  const [manageId, setManageId] = useState<string | null>(null);
+  const lastId = useRef(""); // for focus return after the sheet closes
+  const managed = manageId ? rows.find((r) => r.id === manageId) : undefined;
   adoptNonce();
   const working = rows.filter((r) => r.status === "working").length;
   return (
@@ -95,9 +105,31 @@ export function EmployeeTable({ rows }: { rows: EmployeeRow[] }) {
           <OfficerForm />
         </SheetContent>
       </Sheet>
+      <Sheet open={!!managed} onOpenChange={(o) => !o && setManageId(null)}>
+        <SheetContent
+          aria-describedby={undefined}
+          className="min-[601px]:max-w-xl"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            document.querySelector<HTMLElement>(`[data-manage-id="${lastId.current}"]`)?.focus();
+          }}
+        >
+          {managed ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>Manage {managed.officer}</SheetTitle>
+              </SheetHeader>
+              <OfficerRowActions key={managed.id} id={managed.id} username={managed.username} active={managed.active} />
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
       {/* relative: the sr-only (absolute) labels inside must be clipped by this scroll region, not widen the page */}
       <div role="region" aria-label="Employees table" tabIndex={0} className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring">
-        <DataTable columns={columns} rows={rows} empty="No officers yet." />
+        <DataTable columns={makeColumns((id) => {
+          lastId.current = id;
+          setManageId(id);
+        })} rows={rows} empty="No officers yet." className="sm:[&_td]:px-2 sm:[&_th]:px-2 sm:[&_td]:py-1.5" />
       </div>
     </>
   );
