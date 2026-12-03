@@ -6,13 +6,20 @@ import { createFake } from "./handler.ts";
 
 export const FAKE_PORT = 54339;
 
+/** `user`: answer only calls made as that auth user id (others get an error, as if unstubbed), so a stub cannot leak into other specs.
+ *  `errorsFor`: throw `values[args[arg]]` when the call's argument matches, so one stub serves success and error cases at once. */
+type Stub = { result?: unknown; error?: { message?: string }; user?: string; errorsFor?: { arg: string; values: Record<string, string> } };
+
 export function startServer(port = FAKE_PORT) {
   const fake = createFake();
   // Canned RPC responses set over HTTP (POST /__fake/rpc-stub/<name> with {result} or {error:{message}}).
   // They survive /__fake/reset so specs can register them once in beforeAll.
-  const stubs = new Map<string, { result?: unknown; error?: { message?: string } }>();
-  const register = (name: string, stub: { result?: unknown; error?: { message?: string } }) =>
-    fake.rpc(name, () => {
+  const stubs = new Map<string, Stub>();
+  const register = (name: string, stub: Stub) =>
+    fake.rpc(name, (args, ctx) => {
+      if (stub.user && ctx.user?.id !== stub.user) throw new Error("not_stubbed");
+      const bad = stub.errorsFor?.values[String(args[stub.errorsFor.arg])];
+      if (bad) throw new Error(bad);
       if (stub.error) throw new Error(stub.error.message ?? "stub_error");
       return stub.result;
     });
