@@ -17,6 +17,28 @@ The SQL checks (`tests/sql`, `tests/test_schema_sql.py`, `tests/test_schema_edge
 
 Migrations live in `supabase/migrations/`. Apply them with the Supabase SQL editor or the Supabase CLI.
 
+## Local demo
+
+Fake data (South Indian names, 60 shops, 30 days of visits, pings and reports) against the in-memory fake Supabase, no cloud account needed. In the admin repo, in one PowerShell window:
+
+```
+node --conditions=react-server scripts/demo.ts
+```
+
+It prints one line to paste into a second PowerShell window (it sets the `$env:` variables and runs `pnpm dev -p 3800`), plus the login: username `meenakshi.iyer`, password `demo-admin-2026` (a fake account that exists only in the local in-memory demo; never reuse it anywhere real). Pages with data: Employees, Visits, Reports, Analytics, Routes. The data is regenerated on every start and dates are relative to today. `--port` and `--app-port` change the defaults (54399 and 3800). The keys it uses are throwaway constants for local use only.
+
+### Loading the demo data into the dev Supabase project (DEV ONLY)
+
+Never run this in production. The demo login above is fake and local only: it exists in the in-memory fake, never in a real project; give real dev users real passwords.
+
+`supabase/seed/demo.sql` is not committed (it embeds phone ciphertext made with your keys and is gitignored). Generate it right before loading, from the same dataset:
+
+1. Create the 9 users first (SQL does not create auth users): the admin with `scripts/create-admin.mjs --username meenakshi.iyer --full-name "Meenakshi Iyer"`, and the 8 officers from the Employees page with their full names. Usernames: `karthik.subramanian`, `lakshmi.narayanan`, `arjun.reddy`, `priya.venkatesh`, `suresh.nair`, `divya.krishnan`, `ravi.kumar`, `ravi.shankar`. The script looks profiles up by username and stops if one is missing; it also sets each officer's HQ and Suresh Nair to inactive.
+2. With the dev project's `$env:FIELD_ASSIST_DATA_KEY` and `$env:FIELD_ASSIST_HASH_KEY` set (so the phone numbers decrypt in the dev app), run `node --conditions=react-server scripts/demo-sql.ts`. It writes `supabase/seed/demo.sql`; dates are relative to the day it is generated.
+3. Paste it into the Supabase SQL editor. It is safe to re-run (`on conflict do nothing`). Photo and voice-note rows point at storage paths, but the objects are only uploaded in the local demo, so the dev pages show those as missing.
+
+`tests/pg/test_demo_seed_live.py` generates the file in a temp dir and applies it twice to a throwaway Postgres database (`pytest tests/pg -m pglive`).
+
 ## Deploy to Cloud Run
 
 Region `asia-south1`, scale-to-zero (`--min-instances=0`) with one instance at most (`--max-instances=1`). Replace `$PROJECT` and `$REPO` (`owner/name`).
