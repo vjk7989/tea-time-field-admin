@@ -37,10 +37,20 @@ const acc = ACC.map(([username, role, active, fullName, hq], i) => {
 });
 const extra = [...edge, ...acc];
 
+// Two officers sharing a first name, for the assistant spec (ambiguous-name choices).
+const RAVI = ["Ravi Kumar", "Ravi Shankar"].map((full_name, i) => ({
+  id: `00000000-0000-4000-8000-00000000b00${i + 1}`,
+  username: full_name.toLowerCase().replace(" ", "."),
+  full_name,
+  role: "officer",
+  hq: "Chennai",
+  active: true,
+}));
+
 export default async function globalSetup() {
   await seed({
     ...BASE_STATE,
     users: [...BASE_STATE.users, ...extra.map((a) => a.user)],
-    tables: { ...BASE_STATE.tables, profiles: [...BASE_STATE.tables.profiles, ...extra.map((a) => a.profile)] },
+    tables: { ...BASE_STATE.tables, profiles: [...BASE_STATE.tables.profiles, ...extra.map((a) => a.profile), ...RAVI] },
   });
 }

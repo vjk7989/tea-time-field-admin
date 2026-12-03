@@ -129,3 +129,30 @@ describe("turn parsing", () => {
     expect(await run({ json: { candidates: [{ finishReason: "STOP" }] } }).p).toEqual({ text: null, calls: [] });
   });
 });
+
+describe("GEMINI_FAKE_URL guard", () => {
+  const urlOf = async () => {
+    const f = fakeGemini([textReply("ok")]);
+    await generate({ ...base, fetchImpl: f.fetchImpl });
+    return f.calls[0]!.url;
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is ignored in production when E2E is unset", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PUBLIC_ORIGIN", "http://localhost:3000");
+    vi.stubEnv("GEMINI_FAKE_URL", "http://127.0.0.1:9/fake");
+    delete process.env.E2E;
+    expect(await urlOf()).toMatch(/^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.5-flash:generateContent$/);
+  });
+  it("is used in production when E2E=1, and outside production", async () => {
+    vi.stubEnv("PUBLIC_ORIGIN", "http://localhost:3000");
+    vi.stubEnv("GEMINI_FAKE_URL", "http://127.0.0.1:9/fake");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("E2E", "1");
+    expect(await urlOf()).toBe("http://127.0.0.1:9/fake/gemini-2.5-flash:generateContent");
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("E2E", "");
+    expect(await urlOf()).toBe("http://127.0.0.1:9/fake/gemini-2.5-flash:generateContent");
+  });
+});

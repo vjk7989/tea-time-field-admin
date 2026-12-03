@@ -1,6 +1,8 @@
+import { AssistantPanel } from "@/components/assistant-panel";
 import { TeaTimeMark } from "@/components/tea-time-mark";
 import { UnreadBadge } from "@/components/unread-badge";
 import { requireAdmin } from "@/lib/auth";
+import { assistantEnabled } from "@/lib/env";
 import { logout } from "../(auth)/login/actions";
 import { AdminNav } from "./admin-nav";
 
@@ -20,7 +22,16 @@ export default async function AdminLayout({ children, drawer }: { children: Reac
           </button>
         </form>
       </aside>
-      <div>{children}</div>
+      <div>
+        {children}
+        {assistantEnabled() && (
+          <>
+            {/* Bottom room for the floating button; rendered here so nothing shifts when the lazy chunk arrives. */}
+            <div aria-hidden="true" className="h-20" />
+            <AssistantPanel />
+          </>
+        )}
+      </div>
       {drawer}
     </div>
   );
