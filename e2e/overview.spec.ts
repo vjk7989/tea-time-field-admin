@@ -84,7 +84,7 @@ test("KPIs, map, list, popup, inert names, layout, axe", async ({ page }, info) 
   await map.locator(".leaflet-marker-icon", { hasText: "KS" }).click();
   const pop = map.locator(".leaflet-popup-content");
   await expect(pop).toContainText("Karthik Subramanian");
-  await expect(pop.getByRole("link", { name: "View route" })).toHaveAttribute("href", `/routes?officer=${id(1)}`);
+  await expect(pop.getByRole("link", { name: "View route" })).toHaveAttribute("href", new RegExp(String.raw`^/routes\?officer=${id(1)}&date=\d{4}-\d\d-\d\d$`));
 
   const m = (await map.boundingBox())!;
   const t = (await page.getByRole("heading", { name: "Field team now" }).boundingBox())!;
@@ -149,20 +149,23 @@ test("polls every 20 s, pauses while hidden, never stacks requests", async ({ pa
   expect(calls).toBe(0);
 
   // The next tick is scheduled only after a response lands, so advance the fake clock until it fires.
-  const advance = async () => {
-    await page.clock.runFor(20_100);
-    return calls;
+  const advanceTo = async (target: number) => {
+    for (let i = 0; i < 20 && calls < target; i++) {
+      await page.clock.runFor(20_100);
+      await page.waitForTimeout(300); // let the request reach the route handler before looking at the count
+    }
+    expect(calls).toBe(target);
   };
-  await expect.poll(advance, { timeout: 30_000 }).toBe(1);
+  await advanceTo(1);
 
   // A slow response: no further request while it is pending.
   hold = new Promise<void>((res) => (release = res));
-  await expect.poll(advance, { timeout: 30_000 }).toBe(2);
+  await advanceTo(2);
   await page.clock.runFor(120_000);
   expect(calls).toBe(2);
   hold = null;
   release!();
-  await expect.poll(advance, { timeout: 30_000 }).toBe(3);
+  await advanceTo(3);
 
   // Hidden: the loop ends. Visible again: an immediate refresh.
   await page.waitForTimeout(1000); // let the last response settle

@@ -29,17 +29,28 @@ type ViewRow = {
 
 /** Today's officers from employee_today_v plus today's order value; null when a query fails. */
 export async function loadLive(db: SupabaseClient): Promise<LiveRow[] | null> {
+  try {
+    return await load(db);
+  } catch {
+    return null;
+  }
+}
+
+// Own 5 s limit per query, so a slow database does not sit through postgrest-js's retries.
+async function load(db: SupabaseClient): Promise<LiveRow[] | null> {
   const [view, orders] = await Promise.all([
     db
       .from("employee_today_v")
       .select("id,full_name,status,attendance_id,visits_today,orders_today,last_lat,last_lng,last_seen,location_off_since")
       .eq("active", true)
-      .order("full_name", { ascending: true }),
+      .order("full_name", { ascending: true })
+      .abortSignal(AbortSignal.timeout(5000)),
     db
       .from("visits")
       .select("attendance_id,order_value")
       .eq("outcome", "order")
-      .gte("created_at", new Date(`${istToday()}T00:00:00+05:30`).toISOString()),
+      .gte("created_at", new Date(`${istToday()}T00:00:00+05:30`).toISOString())
+      .abortSignal(AbortSignal.timeout(5000)),
   ]);
   if (view.error || orders.error) return null;
   const value = new Map<string, number>();
