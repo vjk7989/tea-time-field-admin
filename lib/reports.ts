@@ -85,6 +85,8 @@ export type ReportRow = {
 
 const time = (iso: string | null) => (iso ? istTime(new Date(iso)) : "—");
 export const inr = (n: number | null | undefined) => (n == null ? "—" : `₹${new Intl.NumberFormat("en-IN").format(n)}`);
+/** 0 is real data; only null/undefined is "—". */
+const km = (n: number | null | undefined) => (n == null ? "—" : `${n} km`);
 const count = (n: number | null | undefined) => (n == null ? "—" : String(n));
 const joint = (s: Summary) => (s?.joint_working ? ["Yes", [s.joint_role, s.joint_name].filter(Boolean).join(" ")].filter(Boolean).join(" · ") : s ? "No" : "—");
 
@@ -104,8 +106,8 @@ export async function loadReports(db: SupabaseClient, date: string): Promise<Rep
     finished: time(x.work_ended_at),
     visits: count(x.summary?.visits),
     orders: count(x.summary?.orders),
-    value: x.summary?.order_value ? inr(x.summary.order_value) : "—",
-    km: x.summary?.km ? `${x.summary.km} km` : "—",
+    value: inr(x.summary?.order_value),
+    km: km(x.summary?.km),
     status: x.status,
     statusLabel: STATUS_LABEL[x.status],
     reportId: x.report_id,
@@ -138,7 +140,7 @@ export function panelFrom(data: unknown): PanelData | null {
   return {
     officerId: r.data.officer_id,
     date: r.data.work_date,
-    totals: { visits: count(s?.visits), orders: count(s?.orders), value: s?.order_value ? inr(s.order_value) : "—", km: s?.km ? `${s.km} km` : "—" },
+    totals: { visits: count(s?.visits), orders: count(s?.orders), value: inr(s?.order_value), km: km(s?.km) },
     visits: (s?.visit_list ?? []).map((v) => ({
       time: time(v.at),
       shop: v.shop_name,
