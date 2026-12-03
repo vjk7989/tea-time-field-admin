@@ -8,7 +8,7 @@ vi.mock("server-only", () => ({}));
 
 const URL_ = "http://127.0.0.1:54329";
 const NOW = new Date("2026-12-03T10:00:00Z");
-const SELFIE = "checkin-selfies/u/2026-12-03/a.jpg";
+const SELFIE = "checkin-selfies/00000000-0000-4000-8000-0000000000a1/2026-12-03/00000000-0000-4000-8000-0000000000b1.jpg";
 
 const row = (n: number, extra: Record<string, unknown> = {}) => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, username: `off.${n}`, full_name: `Officer ${String(n).padStart(3, "0")}`, hq: "Madurai", active: true,

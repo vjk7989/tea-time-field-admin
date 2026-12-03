@@ -49,7 +49,7 @@ test.describe("accounts (shared fake state: desktop project only, serial)", () =
     await expect(page.getByLabel("Temporary password")).toHaveValue("");
     await expect(page.getByLabel("Username")).toHaveValue("");
     await closeForm(page);
-    const row = page.getByRole("row").filter({ hasText: "rahul.h" });
+    const row = page.locator("tr").filter({ hasText: "rahul.h" });
     await expect(row.getByText("Active")).toBeVisible();
 
     await openForm(page);
@@ -63,18 +63,20 @@ test.describe("accounts (shared fake state: desktop project only, serial)", () =
     await page.getByLabel("Temporary password").fill(PW);
     await page.getByRole("button", { name: "Create" }).click(); // blocked by `required` / trimmed on the server
     await closeForm(page);
-    await expect(page.getByRole("row").filter({ hasText: "rahul.h" })).toHaveCount(1);
+    await expect(page.locator("tr").filter({ hasText: "rahul.h" })).toHaveCount(1);
 
-    await row.getByRole("button", { name: /Deactivate/ }).click();
+    await row.getByRole("button", { name: /Manage/ }).click();
+    const md = page.getByRole("dialog");
+    await md.getByRole("button", { name: /Deactivate/ }).click();
     await expect(row.getByText("Inactive")).toBeVisible();
-    await row.getByRole("button", { name: /Reactivate/ }).click();
+    await md.getByRole("button", { name: /Reactivate/ }).click();
     await expect(row.getByText("Active", { exact: true })).toBeVisible();
 
-    await row.getByLabel(/New password for rahul.h/).fill("short");
-    await row.getByRole("button", { name: "Reset password" }).click(); // minLength blocks it in the browser
-    await row.getByLabel(/New password for rahul.h/).fill("Another-pass-99");
-    await row.getByRole("button", { name: "Reset password" }).click();
-    await expect(row.getByRole("status").filter({ hasText: "Password updated." })).toBeVisible();
+    await md.getByLabel(/New password for rahul.h/).fill("short");
+    await md.getByRole("button", { name: "Reset password" }).click(); // minLength blocks it in the browser
+    await md.getByLabel(/New password for rahul.h/).fill("Another-pass-99");
+    await md.getByRole("button", { name: "Reset password" }).click();
+    await expect(md.getByRole("status").filter({ hasText: "Password updated." })).toBeVisible();
     expect(await page.content()).not.toContain("Another-pass-99");
   });
 });

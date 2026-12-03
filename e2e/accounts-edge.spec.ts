@@ -57,10 +57,15 @@ async function openEmployees(page: Page, admin: string) {
   await page.goto("/employees");
   await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
 }
-const row = (page: Page, username: string) => page.getByRole("row").filter({ has: page.getByText(username, { exact: true }) });
+const row = (page: Page, username: string) => page.locator("tr").filter({ has: page.getByText(username, { exact: true }) });
 /** "Add officer" opens the form in a Sheet; while it is open the rest of the page is inert (close it with Escape). */
 const openForm = (page: Page) => page.getByRole("button", { name: "Add officer" }).click();
 const closeForm = (page: Page) => page.keyboard.press("Escape");
+/** The per-row actions live in a Sheet behind the row's Manage button; returns the open dialog. */
+async function manage(page: Page, r: ReturnType<Page["locator"]>) {
+  await r.getByRole("button", { name: /Manage/ }).click();
+  return page.getByRole("dialog");
+}
 async function axeClean(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
@@ -103,8 +108,11 @@ test.describe("layout, escaping and announcements (375 and 1280)", () => {
     await noHorizontalScroll(page);
     await axeClean(page);
     const r = row(page, "acc.focus");
-    await expect(r.getByRole("button", { name: /Deactivate acc\.focus/ })).toBeVisible();
-    await expect(r.getByLabel("New password for acc.focus")).toHaveAttribute("type", "password");
+    const md = await manage(page, r);
+    await expect(md.getByRole("button", { name: /Deactivate acc\.focus/ })).toBeVisible();
+    await expect(md.getByLabel("New password for acc.focus")).toHaveAttribute("type", "password");
+    await axeClean(page);
+    await closeForm(page);
     await openForm(page);
     await axeClean(page);
     for (const input of await page.locator("main input, [role=dialog] input").all()) {
@@ -169,9 +177,10 @@ test.describe("stateful edges (desktop project only)", () => {
   test("authorization: anonymous, officer-cookie and deactivated-admin replays of all three actions change nothing", async ({ page, browser, playwright }) => {
     await openEmployees(page, "acc.adm");
     const target = row(page, "acc.target");
-    const toggle = await captureAction(page, () => target.getByRole("button", { name: /Deactivate/ }).click());
-    await target.getByLabel(/New password for acc.target/).fill("Hijack-pass-123");
-    const reset = await captureAction(page, () => target.getByRole("button", { name: "Reset password" }).click());
+    const toggle = await captureAction(page, async () => (await manage(page, target)).getByRole("button", { name: /Deactivate/ }).click());
+    const md = await manage(page, target);
+    await md.getByLabel(/New password for acc.target/).fill("Hijack-pass-123");
+    const reset = await captureAction(page, () => md.getByRole("button", { name: "Reset password" }).click());
     await openForm(page);
     await page.getByLabel("Full name").fill("Ghost");
     await page.getByLabel("Username").fill("acc.ghost");
@@ -209,9 +218,10 @@ test.describe("stateful edges (desktop project only)", () => {
   test("CSRF: Origin missing, null, foreign, suffix-extended or cross-site with an admin cookie changes nothing", async ({ page }) => {
     await openEmployees(page, "acc.csrf");
     const target = row(page, "acc.target");
-    const toggle = await captureAction(page, () => target.getByRole("button", { name: /Deactivate/ }).click());
-    await target.getByLabel(/New password for acc.target/).fill("Csrf-pass-1234");
-    const reset = await captureAction(page, () => target.getByRole("button", { name: "Reset password" }).click());
+    const toggle = await captureAction(page, async () => (await manage(page, target)).getByRole("button", { name: /Deactivate/ }).click());
+    const md = await manage(page, target);
+    await md.getByLabel(/New password for acc.target/).fill("Csrf-pass-1234");
+    const reset = await captureAction(page, () => md.getByRole("button", { name: "Reset password" }).click());
     for (const extra of [{}, { origin: "null" }, { origin: "http://evil.example" }, { origin: `${BASE}.evil.example` }, { origin: BASE, "sec-fetch-site": "cross-site" }] as Record<string, string>[]) {
       for (const c of [toggle, reset]) {
         const r = await replay(page.request, c, extra);
@@ -224,7 +234,7 @@ test.describe("stateful edges (desktop project only)", () => {
 
   test("IDOR: own id, own id uppercased, another admin, a deactivated admin and a non-UUID are Not found", async ({ page }) => {
     await openEmployees(page, "acc.csrf");
-    const toggle = await captureAction(page, () => row(page, "acc.target").getByRole("button", { name: /Deactivate/ }).click());
+    const toggle = await captureAction(page, async () => (await manage(page, row(page, "acc.target"))).getByRole("button", { name: /Deactivate/ }).click());
     const raw = toggle.body.toString("utf8");
     expect(raw).toContain(ID.target); // the action args are posted as JSON: ["<id>", false]
     for (const id of [ID.csrf, ID.csrf.toUpperCase(), ID.asha, ID.goneadm, "not-a-uuid", `${ID.target}' or '1'='1`]) {
@@ -242,15 +252,16 @@ test.describe("stateful edges (desktop project only)", () => {
     expect((await fakeSignIn("acc.login")).status).toBe(200);
     await openEmployees(page, "acc.adm");
     const r = row(page, "acc.login");
-    await r.getByRole("button", { name: /Deactivate/ }).click();
-    await expect(r.getByRole("status")).toHaveText("Officer deactivated.");
+    const md = await manage(page, r);
+    await md.getByRole("button", { name: /Deactivate/ }).click();
+    await expect(md.getByRole("status")).toHaveText("Officer deactivated.");
     await expect(r.getByText("Inactive", { exact: true })).toBeVisible();
     const refused = await fakeSignIn("acc.login");
     expect(refused.status).toBe(400);
     expect(refused.body.error_code).toBe("user_banned");
     expect((await profileRow(ID.login))?.active).toBe(false);
-    await r.getByRole("button", { name: /Reactivate/ }).click();
-    await expect(r.getByRole("status")).toHaveText("Officer reactivated.");
+    await md.getByRole("button", { name: /Reactivate/ }).click();
+    await expect(md.getByRole("status")).toHaveText("Officer reactivated.");
     await expect(r.getByText("Active", { exact: true })).toBeVisible();
     expect((await fakeSignIn("acc.login")).status).toBe(200);
     expect((await profileRow(ID.login))?.active).toBe(true);
@@ -259,23 +270,26 @@ test.describe("stateful edges (desktop project only)", () => {
   test("keyboard: after toggling with Enter, focus stays on the (relabelled) toggle button", async ({ page }) => {
     await openEmployees(page, "acc.adm");
     const r = row(page, "acc.focus");
-    await r.getByRole("button", { name: /Deactivate/ }).focus();
+    const md = await manage(page, r);
+    await md.getByRole("button", { name: /Deactivate/ }).focus();
     await page.keyboard.press("Enter");
-    await expect(r.getByRole("status")).toHaveText("Officer deactivated.");
-    const reactivate = r.getByRole("button", { name: /Reactivate acc\.focus/ });
+    await expect(md.getByRole("status")).toHaveText("Officer deactivated.");
+    const reactivate = md.getByRole("button", { name: /Reactivate acc\.focus/ });
     await expect(reactivate).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(r.getByRole("status")).toHaveText("Officer reactivated.");
-    await expect(r.getByRole("button", { name: /Deactivate acc\.focus/ })).toBeFocused();
+    await expect(md.getByRole("status")).toHaveText("Officer reactivated.");
+    await expect(md.getByRole("button", { name: /Deactivate acc\.focus/ })).toBeFocused();
   });
 
   test("a network failure during Deactivate shows an inline error and keeps the page (no error boundary)", async ({ page }) => {
     await openEmployees(page, "acc.adm");
     await page.route("**/employees", (route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.continue()));
     const r = row(page, "acc.xss"); // the click never reaches the server, so the shared row is not changed
-    await r.getByRole("button", { name: /Deactivate/ }).click();
-    await expect(r.getByRole("alert")).toBeVisible();
+    const md = await manage(page, r);
+    await md.getByRole("button", { name: /Deactivate/ }).click();
+    await expect(md.getByRole("alert")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toHaveCount(0);
+    await closeForm(page); // the Sheet is modal: the page behind it is inert until it closes
     await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
     await page.unrouteAll({ behavior: "ignoreErrors" });
     expect((await profileRow(ID.xss))?.active).toBe(true);
@@ -284,11 +298,12 @@ test.describe("stateful edges (desktop project only)", () => {
   test("double-click deactivate then reactivate: profile and sign-in agree at the end", async ({ page }) => {
     await openEmployees(page, "acc.adm");
     const r = row(page, "acc.reset");
-    await r.getByRole("button", { name: /Deactivate/ }).dblclick();
+    const md = await manage(page, r);
+    await md.getByRole("button", { name: /Deactivate/ }).dblclick();
     await expect(r.getByText("Inactive", { exact: true })).toBeVisible();
     expect((await profileRow(ID.reset))?.active).toBe(false);
     expect((await fakeSignIn("acc.reset")).status).toBe(400);
-    await r.getByRole("button", { name: /Reactivate/ }).click();
+    await md.getByRole("button", { name: /Reactivate/ }).click();
     await expect(r.getByText("Active", { exact: true })).toBeVisible();
     expect((await fakeSignIn("acc.reset")).status).toBe(200);
   });
@@ -309,9 +324,10 @@ test.describe("stateful edges (desktop project only)", () => {
     await expect(page.getByLabel("Temporary password")).toHaveValue("");
     await closeForm(page);
     const r = row(page, "acc.pwleak");
-    await r.getByLabel(/New password for acc.pwleak/).fill(pw);
-    await r.getByRole("button", { name: "Reset password" }).click();
-    await expect(r.getByRole("status")).toHaveText("Password updated.");
+    const md = await manage(page, r);
+    await md.getByLabel(/New password for acc.pwleak/).fill(pw);
+    await md.getByRole("button", { name: "Reset password" }).click();
+    await expect(md.getByRole("status")).toHaveText("Password updated.");
     await page.reload();
     expect(bodies.length).toBeGreaterThanOrEqual(2);
     for (const b of bodies) expect(b).not.toContain(pw);

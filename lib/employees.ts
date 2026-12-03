@@ -5,6 +5,9 @@ import { istClock } from "@/lib/visits";
 export const SIGN_S = 600;
 export const SIGN_TIMEOUT_MS = 4000;
 export const SELFIE_BUCKET = "checkin-selfies";
+/** Exactly `checkin-selfies/<uuid>/<YYYY-MM-DD>/<uuid>.jpg`; anything else is never signed. */
+const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const SELFIE_PATH = new RegExp(`^${SELFIE_BUCKET}/${UUID}/[0-9]{4}-[0-9]{2}-[0-9]{2}/${UUID}[.]jpg$`);
 const COLS =
   "id,username,full_name,hq,active,beat,distributor_name,joint_working,joint_role,joint_name,checked_in_at,work_started_at,selfie_path,visits_today,orders_today,last_seen,status,location_off_since";
 
@@ -25,8 +28,8 @@ const viewRow = z.object({
   checked_in_at: z.string().nullable(),
   work_started_at: z.string().nullable(),
   selfie_path: z.string().nullable(),
-  visits_today: z.number(),
-  orders_today: z.number(),
+  visits_today: z.number().nullable(),
+  orders_today: z.number().nullable(),
   last_seen: z.string().nullable(),
   status: z.enum(STATUSES),
   location_off_since: z.string().nullable(),
@@ -67,7 +70,7 @@ export const jointOf = (r: Pick<ViewRow, "joint_working" | "joint_role" | "joint
 export async function signSelfies(db: SupabaseClient, paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const prefix = `${SELFIE_BUCKET}/`;
-  const names = [...new Set(paths.filter((p) => p.startsWith(prefix) && p.length > prefix.length))].map((p) => p.slice(prefix.length));
+  const names = [...new Set(paths.filter((p) => SELFIE_PATH.test(p)))].map((p) => p.slice(prefix.length));
   if (names.length === 0) return out;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -102,10 +105,10 @@ export async function loadEmployees(db: SupabaseClient, date: string, now: Date 
     status: r.status,
     active: r.active,
     checkin: { time: r.checked_in_at ? istClock(r.checked_in_at) : null, selfieUrl: (r.selfie_path && urls.get(r.selfie_path)) || null },
-    visits: r.visits_today,
-    orders: r.orders_today,
+    visits: r.visits_today ?? 0,
+    orders: r.orders_today ?? 0,
     seen: seenOf(r, now),
-    route: `/routes?officer=${encodeURIComponent(r.id)}&date=${date}`,
+    route: `/routes?${new URLSearchParams({ officer: r.id, date })}`,
     actions: null,
   }));
 }

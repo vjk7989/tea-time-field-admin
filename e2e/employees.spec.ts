@@ -23,7 +23,8 @@ test.beforeAll(async ({}, info) => {
   const day = istToday();
   const at = (hhmm: string) => new Date(`${day}T${hhmm}:00+05:30`).toISOString();
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-  const selfie = `checkin-selfies/${idFor(p, 1)}/${day}/${idFor(p, 1)}.jpg`;
+  const uid = `00000000-0000-4000-8000-00000000e5${mobile(p) ? "b" : "a"}1`;
+  const selfie = `checkin-selfies/${uid}/${day}/${uid}.jpg`;
   // Idempotent: a retried test re-runs this hook.
   const ids = [1, 2, 3, 4, 5].map((n) => idFor(p, n));
   for (const id of ids) await fetch(`${FAKE}/rest/v1/employee_today_v?id=eq.${id}`, { method: "DELETE", headers: svc });
@@ -46,7 +47,12 @@ test.beforeAll(async ({}, info) => {
   ]);
 });
 
-const row = (page: import("@playwright/test").Page, name: string) => page.getByRole("row").filter({ hasText: name }).first();
+test.afterAll(async ({}, info) => {
+  // Leave no rows behind: the overview KPIs count every row in the shared fake.
+  for (const n of [1, 2, 3, 4, 5]) await fetch(`${FAKE}/rest/v1/employee_today_v?id=eq.${idFor(info.project.name, n)}`, { method: "DELETE", headers: svc });
+});
+
+const row = (page: import("@playwright/test").Page, name: string) => page.getByRole("row").filter({ hasText: name }).filter({ hasNotText: "ov.officer" }).first(); // overview.spec leaves same-named officers
 
 test("table: columns, joint working, location-off pill, never checked in, inactive, selfie, route link", async ({ page }) => {
   await loginAs(page);
@@ -68,9 +74,11 @@ test("table: columns, joint working, location-off pill, never checked in, inacti
   await expect(never.getByText("never today")).toBeVisible();
   await expect(never.getByRole("img")).toHaveCount(0);
   await expect(row(page, "Divya Krishnan").getByText("Inactive")).toBeVisible();
-  await expect(row(page, "Divya Krishnan").getByRole("button", { name: /Reactivate/ })).toBeVisible();
+  await row(page, "Divya Krishnan").getByRole("button", { name: /Manage/ }).click();
+  await expect(page.getByRole("dialog", { name: /Manage Divya Krishnan/ }).getByRole("button", { name: /Reactivate/ })).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  expect(await page.locator("[style]:not(next-route-announcer, #__next-route-announcer__)").evaluateAll((els) => els.map((e) => e.outerHTML.slice(0, 120)))).toEqual([]);
+  expect(await page.locator("[style]:not([style=\"\"], next-route-announcer, #__next-route-announcer__)").evaluateAll((els) => els.map((e) => e.outerHTML.slice(0, 120)))).toEqual([]);
   await noHorizontalScroll(page);
   await expect(page.getByRole("region", { name: "Employees table" })).toHaveAttribute("tabindex", "0");
   await axeClean(page);
