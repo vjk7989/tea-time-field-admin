@@ -23,6 +23,15 @@ export function startServer(port = FAKE_PORT) {
       if (stub.error) throw new Error(stub.error.message ?? "stub_error");
       return stub.result;
     });
+  // Stand-in for public.set_officer_active (002): admin only, officers only.
+  const registerRpcs = () =>
+    fake.rpc("set_officer_active", (args, { user }) => {
+      if (user?.app_metadata.role !== "admin") throw new Error("not_admin");
+      const row = (fake.state.tables.profiles ?? []).find((r) => r.id === args.p_id && r.role === "officer");
+      if (!row) throw new Error("not_found");
+      row.active = args.p_active === true;
+    });
+  registerRpcs();
   const server = createServer(async (req, res) => {
     try {
       const chunks: Buffer[] = [];
@@ -38,6 +47,7 @@ export function startServer(port = FAKE_PORT) {
           res.writeHead(204).end();
         } else if (route === "/__fake/reset" && req.method === "POST") {
           fake.reset();
+          registerRpcs();
           for (const [name, stub] of stubs) register(name, stub);
           res.writeHead(204).end();
         } else if (route.startsWith("/__fake/rpc-stub/") && req.method === "POST") {

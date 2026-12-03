@@ -240,6 +240,18 @@ export function createFake(options: FakeOptions = {}) {
           app_metadata: (b.app_metadata as Record<string, unknown>) ?? {},
           user_metadata: (b.user_metadata as Record<string, unknown>) ?? {},
         });
+        // Stand-in for the handle_new_user trigger (001): a profile per user created with a username.
+        const um = u.user_metadata;
+        if (typeof um.username === "string") {
+          (state.tables.profiles ??= []).push({
+            id: u.id,
+            username: um.username,
+            full_name: um.full_name ?? "",
+            role: u.app_metadata.role === "admin" ? "admin" : "officer",
+            hq: um.hq || null,
+            active: true,
+          });
+        }
         return json(200, publicUser(u));
       }
       const id = sub.split("/")[2];
