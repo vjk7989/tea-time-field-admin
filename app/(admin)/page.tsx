@@ -1,11 +1,15 @@
-import { TeaTimeMark } from "@/components/tea-time-mark";
+import { LiveMap } from "@/components/live-map";
+import { loadLive } from "@/lib/live";
+import { createSupabase } from "@/lib/supabase/server";
 
-// Placeholder home; the (admin) layout requires an admin session.
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function OverviewPage() {
+  const initial = await loadLive(await createSupabase());
   return (
-    <main className="flex min-h-dvh items-center justify-center gap-3 p-4">
-      <TeaTimeMark size={40} />
-      <h1 className="text-2xl font-bold text-foreground">Field Assist Admin</h1>
+    <main className="flex flex-col gap-4">
+      <h1 className="text-2xl font-bold">Overview</h1>
+      <LiveMap initial={initial} />
     </main>
   );
 }
