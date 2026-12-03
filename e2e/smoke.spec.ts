@@ -10,7 +10,7 @@ const PAGES = ["/", "/this-page-does-not-exist"];
 test("home renders on both projects", async ({ page }) => {
   await loginAs(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Field Assist Admin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await noHorizontalScroll(page);
   await axeClean(page);
   await shot(page, "smoke-home");
@@ -122,7 +122,7 @@ test("the page runs under its CSP with no violation reports", async ({ page }) =
     if (/Content Security Policy|Refused to (load|execute|apply)/i.test(m.text())) violations.push(m.text());
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Field Assist Admin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   expect(violations).toEqual([]);
 });
 
