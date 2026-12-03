@@ -65,6 +65,22 @@ export function startServer(port = FAKE_PORT) {
         }
         return;
       }
+      // Signed object URLs (the fake hands out /object/sign/<bucket>/<path>?token=fake-...) open in a browser.
+      const signed = /^\/storage\/v1\/object\/sign\/(.+)$/.exec(route);
+      if (req.method === "GET" && signed) {
+        let obj;
+        try {
+          obj = fake.state.storage[decodeURIComponent(signed[1] ?? "")];
+        } catch {
+          obj = undefined;
+        }
+        if (!obj || !(new URL(url).searchParams.get("token") ?? "").startsWith("fake-")) {
+          res.writeHead(404).end();
+          return;
+        }
+        res.writeHead(200, { "content-type": obj.contentType, "cache-control": "no-store" }).end(Buffer.from(obj.data, "base64"));
+        return;
+      }
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(", ") : v);
       const hasBody = req.method !== "GET" && req.method !== "HEAD";
