@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { stripPrint } from "./strip-print";
 
 const root = resolve(__dirname, "..");
 const field = resolve(root, "../tea-time-field-user");
@@ -11,9 +12,9 @@ const manifest = JSON.parse(readFileSync(join(__dirname, "ui-parity.manifest.jso
   files: Record<string, string>;
 };
 
-// Hash LF-normalised text so a CRLF checkout (core.autocrlf=true on Windows) is not reported as drift.
+// The admin-only `@media print` block (T3.5b) is skipped. Hash LF-normalised text so a CRLF checkout (core.autocrlf=true on Windows) is not reported as drift.
 const sha = (p: string) =>
-  createHash("sha256").update(readFileSync(p, "utf8").replace(/\r\n/g, "\n")).digest("hex");
+  createHash("sha256").update(stripPrint(readFileSync(p, "utf8").replace(/\r\n/g, "\n"))).digest("hex");
 const uiFiles = (dir: string) =>
   existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".tsx")).sort() : [];
 const manifestUi = Object.keys(manifest.files)
