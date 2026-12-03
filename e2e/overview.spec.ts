@@ -6,7 +6,8 @@ import { axeClean, loginAs, noHorizontalScroll, shot } from "./helpers";
 const FAKE = `http://127.0.0.1:${process.env.E2E_FAKE_PORT ?? "54339"}`;
 const svc = { apikey: FAKE_SERVICE_KEY, authorization: `Bearer ${FAKE_SERVICE_KEY}`, "content-type": "application/json" };
 const id = (n: number) => `00000000-0000-4000-8000-0000000c3a${String(n).padStart(2, "0")}`;
-const XSS = '<img src=x onerror="window.__xss=1">';
+// Distinct from the accounts-edge officer's name: the fake lists every officer profile, so a shared name would match twice.
+const XSS = '<img src=x onerror="window.__xss=1">Overview';
 
 async function insert(table: string, rows: unknown[]) {
   const res = await fetch(`${FAKE}/rest/v1/${table}`, { method: "POST", headers: { ...svc, prefer: "return=minimal" }, body: JSON.stringify(rows) });
@@ -28,7 +29,7 @@ test.beforeAll(async ({}, info) => {
     for (let i = 0; i < 100 && !(await seeded()); i++) await new Promise((r) => setTimeout(r, 1000));
   }
   if (await seeded()) return;
-  const row = (n: number, name: string, o: Record<string, unknown>) => ({ ...base, id: id(n), full_name: name, ...o });
+  const row = (n: number, name: string, o: Record<string, unknown>) => ({ ...base, id: id(n), username: `ov.officer${n}`, full_name: name, ...o });
   await insert("employee_today_v", [
     row(1, "Karthik Subramanian", { status: "working", attendance_id: id(21), visits_today: 4, orders_today: 2, last_lat: 13.0827, last_lng: 80.2707, last_seen: ago(-60) }), // Chennai
     row(2, "Meenakshi Sundaram", { status: "finished", attendance_id: id(22), visits_today: 5, orders_today: 3, last_lat: 9.9252, last_lng: 78.1198, last_seen: ago(600) }), // Madurai, idle
@@ -78,7 +79,7 @@ test("KPIs, map, list, popup, inert names, layout, axe", async ({ page }, info) 
   await expect(page.getByText(XSS, { exact: true })).toBeVisible(); // text, not an element
   expect(await page.locator("img[src=x]").count()).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
-  await expect(page.getByRole("button", { name: /Not checked in/ })).toHaveCount(1); // the row without a location
+  await expect(page.getByRole("button", { name: /Not checked in/ }).filter({ hasText: XSS })).toHaveCount(1); // the row without a location
   await expect(page.getByRole("button", { name: /Venkatesh Reddy/ }).getByText("Location off")).toBeVisible();
 
   await map.locator(".leaflet-marker-icon", { hasText: "KS" }).click();
