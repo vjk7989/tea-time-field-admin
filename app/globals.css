@@ -88,3 +88,19 @@
 .data {
   font-variant-numeric: tabular-nums;
 }
+
+@media print {
+  aside[aria-label="Sidebar"],
+  nav[aria-label="Admin"],
+  .no-print {
+    display: none !important;
+  }
+  [data-slot="sidebar-shell"] {
+    display: block;
+    padding: 0;
+  }
+  body {
+    background: #fff;
+    font-size: 12pt;
+  }
+}
