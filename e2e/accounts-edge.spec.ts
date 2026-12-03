@@ -57,7 +57,10 @@ async function openEmployees(page: Page, admin: string) {
   await page.goto("/employees");
   await expect(page.getByRole("heading", { level: 1, name: "Employees" })).toBeVisible();
 }
-const row = (page: Page, username: string) => page.getByRole("listitem").filter({ has: page.getByText(username, { exact: true }) });
+const row = (page: Page, username: string) => page.getByRole("row").filter({ has: page.getByText(username, { exact: true }) });
+/** "Add officer" opens the form in a Sheet; while it is open the rest of the page is inert (close it with Escape). */
+const openForm = (page: Page) => page.getByRole("button", { name: "Add officer" }).click();
+const closeForm = (page: Page) => page.keyboard.press("Escape");
 async function axeClean(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
@@ -99,14 +102,16 @@ test.describe("layout, escaping and announcements (375 and 1280)", () => {
     await openEmployees(page, "acc.adm");
     await noHorizontalScroll(page);
     await axeClean(page);
-    for (const input of await page.locator("main input").all()) {
+    const r = row(page, "acc.focus");
+    await expect(r.getByRole("button", { name: /Deactivate acc\.focus/ })).toBeVisible();
+    await expect(r.getByLabel("New password for acc.focus")).toHaveAttribute("type", "password");
+    await openForm(page);
+    await axeClean(page);
+    for (const input of await page.locator("main input, [role=dialog] input").all()) {
       const id = await input.getAttribute("id");
       expect(id).toBeTruthy();
       await expect(page.locator(`label[for="${id}"]`)).toHaveCount(1);
     }
-    const r = row(page, "acc.focus");
-    await expect(r.getByRole("button", { name: /Deactivate acc\.focus/ })).toBeVisible();
-    await expect(r.getByLabel("New password for acc.focus")).toHaveAttribute("type", "password");
     const width = page.viewportSize()!.width;
     const name = await page.getByLabel("Full name").boundingBox();
     const user = await page.getByLabel("Username").boundingBox();
@@ -131,6 +136,7 @@ test.describe("layout, escaping and announcements (375 and 1280)", () => {
   test("a server-side validation error is announced in a role=alert inside the form; the password is not echoed", async ({ page }) => {
     await openEmployees(page, "acc.adm");
     const pw = "Echo-check-pw-1";
+    await openForm(page);
     await page.getByLabel("Full name").fill("Some Body");
     await page.getByLabel("Username").fill("bad name!"); // no client-side pattern: the server rejects it
     await page.getByLabel("Temporary password").fill(pw);
@@ -146,6 +152,7 @@ test.describe("layout, escaping and announcements (375 and 1280)", () => {
 
   test("a password over 72 UTF-8 bytes (36 × é + a) is refused by the server with an alert", async ({ page }) => {
     await openEmployees(page, "acc.adm");
+    await openForm(page);
     await page.getByLabel("Full name").fill("Multi Byte");
     await page.getByLabel("Username").fill("acc.mbyte.no");
     await page.getByLabel("Temporary password").fill(`${"é".repeat(36)}a`); // 37 chars: passes maxLength=72 in the browser
@@ -165,6 +172,7 @@ test.describe("stateful edges (desktop project only)", () => {
     const toggle = await captureAction(page, () => target.getByRole("button", { name: /Deactivate/ }).click());
     await target.getByLabel(/New password for acc.target/).fill("Hijack-pass-123");
     const reset = await captureAction(page, () => target.getByRole("button", { name: "Reset password" }).click());
+    await openForm(page);
     await page.getByLabel("Full name").fill("Ghost");
     await page.getByLabel("Username").fill("acc.ghost");
     await page.getByLabel("Temporary password").fill("Ghost-pass-123");
@@ -292,12 +300,14 @@ test.describe("stateful edges (desktop project only)", () => {
     page.on("response", async (res) => {
       if (res.request().method() === "POST" && res.request().headers()["next-action"]) bodies.push(await res.text().catch(() => ""));
     });
+    await openForm(page);
     await page.getByLabel("Full name").fill("Leak Check");
     await page.getByLabel("Username").fill("acc.leak.new");
     await page.getByLabel("Temporary password").fill(pw);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Officer acc.leak.new created." })).toBeVisible();
     await expect(page.getByLabel("Temporary password")).toHaveValue("");
+    await closeForm(page);
     const r = row(page, "acc.pwleak");
     await r.getByLabel(/New password for acc.pwleak/).fill(pw);
     await r.getByRole("button", { name: "Reset password" }).click();
@@ -313,6 +323,7 @@ test.describe("stateful edges (desktop project only)", () => {
   test("rate limit: the 10th create in a minute succeeds, the 11th is refused and not created", async ({ page }) => {
     test.setTimeout(120_000);
     await openEmployees(page, "acc.rl");
+    await openForm(page);
     for (let i = 1; i <= 11; i++) {
       const username = `acc.rl.${String(i).padStart(2, "0")}`;
       await expect(page.getByRole("button", { name: "Create" })).toBeEnabled();
@@ -320,7 +331,7 @@ test.describe("stateful edges (desktop project only)", () => {
       await page.getByLabel("Username").fill(username);
       await page.getByLabel("Temporary password").fill("Rate-limit-pw-1");
       await page.getByRole("button", { name: "Create" }).click();
-      const msg = page.locator("form").locator("p[role]");
+      const msg = page.getByRole("dialog").locator("p[role]");
       if (i <= 10) await expect(msg).toHaveText(`Officer ${username} created.`);
       else await expect(msg).toHaveText("Too many new officers. Try again in a minute.");
     }

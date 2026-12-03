@@ -353,7 +353,22 @@ export function createFake(options: FakeOptions = {}) {
       }
     }
     const table = sub;
-    const all = (state.tables[table] ??= []);
+    const stored = (state.tables[table] ??= []);
+    // employee_today_v lists every officer profile; ones without a seeded row read as "not checked in" (as the real view does).
+    const all =
+      table === "employee_today_v" && req.method === "GET"
+        ? [
+            ...stored,
+            ...(state.tables.profiles ?? [])
+              .filter((p) => p.role === "officer" && !stored.some((v) => v.id === p.id))
+              .map((p) => ({
+                id: p.id, username: p.username, full_name: p.full_name, hq: p.hq, active: p.active, attendance_id: null, beat: null,
+                distributor_name: null, joint_working: null, joint_role: null, joint_name: null, checked_in_at: null, work_started_at: null,
+                work_ended_at: null, selfie_path: null, visits_today: 0, orders_today: 0, last_lat: null, last_lng: null, last_seen: null,
+                status: "not_checked_in", location_off_since: null,
+              })),
+          ]
+        : stored;
     const policy = policies[table];
     const guarded = policy && a.user && a.role !== "service_role" ? policy : null;
     const user = a.user as FakeUser;
