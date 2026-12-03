@@ -31,6 +31,7 @@ async function client(role: "admin" | "officer" | null, n: number) {
   });
   if (role) {
     const u = fake.addUser({ email: `u${n}@users.field-assist.internal`, password: "pw-good", role });
+    fake.state.tables.profiles = [{ id: u.id, username: `u${n}`, full_name: "Test", role, active: true }];
     await db.auth.signInWithPassword({ email: u.email, password: "pw-good" });
   }
   return { fake, db };

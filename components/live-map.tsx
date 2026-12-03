@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import type { Map as LMap, Marker } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { formatCount, formatInr } from "@/lib/charts";
-import { istTime } from "@/lib/ist";
+import { istToday, istTime } from "@/lib/ist";
 import type { LiveRow } from "@/lib/live";
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -22,7 +22,14 @@ const initials = (n: string) =>
     .slice(0, 2)
     .map((w) => Array.from(w)[0]!.toUpperCase())
     .join("") || "?";
-const hasPos = (r: LiveRow): r is Positioned => typeof r.lat === "number" && typeof r.lng === "number";
+const hasPos = (r: LiveRow): r is Positioned =>
+  typeof r.lat === "number" &&
+  typeof r.lng === "number" &&
+  Number.isFinite(r.lat) &&
+  Number.isFinite(r.lng) &&
+  Math.abs(r.lat) <= 90 &&
+  Math.abs(r.lng) <= 180 &&
+  !(Math.abs(r.lat) < 0.01 && Math.abs(r.lng) < 0.01); // not null island
 const idle = (r: LiveRow, now: number) => !r.last_seen || now - Date.parse(r.last_seen) > IDLE_MS;
 
 function kpis(rows: LiveRow[]) {
@@ -61,9 +68,9 @@ function popup(r: LiveRow): HTMLElement {
   const tally = document.createElement("div");
   tally.textContent = `Visits ${r.visits} · Orders ${r.orders}`;
   const a = document.createElement("a");
-  a.href = `/routes?officer=${encodeURIComponent(r.id)}`;
+  a.href = `/routes?${new URLSearchParams({ officer: r.id, date: istToday() }).toString().replaceAll("+", "%20")}`; // %20, not +, for spaces
   a.textContent = "View route";
-  a.className = "block py-2 font-semibold text-[#0f6a2f] underline";
+  a.className = "fa-route-link block py-2 font-semibold !text-[#0f6a2f] underline";
   root.append(b, seen, tally, a);
   return root;
 }
@@ -80,11 +87,13 @@ export function LiveMap({ initial }: { initial: LiveRow[] | null }) {
   useEffect(() => {
     let stopped = false;
     let inflight = false;
+    let lastAt = Date.now(); // the page's own snapshot counts as the first fetch
     let timer: ReturnType<typeof setTimeout> | undefined;
     // One request at a time: the next tick is scheduled only after the current one settles.
     const tick = async () => {
       if (stopped || inflight || document.hidden) return;
       inflight = true;
+      lastAt = Date.now();
       try {
         const res = await fetch("/api/live", { cache: "no-store" });
         if (!res.ok) throw new Error("live");
@@ -103,7 +112,8 @@ export function LiveMap({ initial }: { initial: LiveRow[] | null }) {
     const onVisible = () => {
       if (document.hidden) return;
       clearTimeout(timer);
-      void tick();
+      // At most one fetch per 20 s: resume the cadence instead of fetching at once after a short hide.
+      timer = setTimeout(() => void tick(), Math.max(0, POLL_MS - (Date.now() - lastAt)));
     };
     document.addEventListener("visibilitychange", onVisible);
     // The page already carries the first snapshot; poll right away only when it failed to load.
@@ -121,7 +131,7 @@ export function LiveMap({ initial }: { initial: LiveRow[] | null }) {
     const live = pins.current;
     void import("leaflet").then((L) => {
       if (cancelled || !box.current) return;
-      const map = L.map(box.current, { zoomControl: true, attributionControl: true });
+      const map = L.map(box.current, { zoomControl: true, attributionControl: true, fadeAnimation: false }) // no popup fade: contrast is final from the first frame;
       L.tileLayer(TILES, { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
       map.attributionControl.setPrefix(false); // the Leaflet link is a colour-only link inside text; the OSM credit stays
       map.setView([13.0, 78.0], 6);

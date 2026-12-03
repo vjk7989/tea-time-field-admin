@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const read = (p: string) => readFileSync(p, "utf8");
+const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n"); // CRLF checkouts on Windows
 const dockerfile = read("Dockerfile");
 const ignore = read(".dockerignore").split(/\r?\n/).map((l) => l.trim());
 const wf = read(".github/workflows/deploy.yml");
