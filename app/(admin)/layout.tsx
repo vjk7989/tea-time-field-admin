@@ -1,12 +1,10 @@
 import { AssistantPanel } from "@/components/assistant-panel";
 import { TeaTimeMark } from "@/components/tea-time-mark";
+import { UnreadBadge } from "@/components/unread-badge";
 import { requireAdmin } from "@/lib/auth";
 import { assistantEnabled } from "@/lib/env";
 import { logout } from "../(auth)/login/actions";
 import { AdminNav } from "./admin-nav";
-
-// Slot for the "Daily reports" unread badge; T3.5b replaces this with the lazily imported component.
-const UnreadBadge = () => null;
 
 export default async function AdminLayout({ children, drawer }: { children: React.ReactNode; drawer: React.ReactNode }) {
   await requireAdmin();
