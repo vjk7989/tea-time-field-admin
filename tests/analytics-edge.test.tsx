@@ -392,7 +392,7 @@ describe("AnalyticsPage data rendering", () => {
     const tables = [...html.matchAll(/<table class="sr-only">[\s\S]*?<\/table>/g)].map((m) => tableRows(m[0]));
     expect(tables).toHaveLength(4);
     expect(tables[0]!.slice(1)).toEqual([["आशा &lt;script&gt;alert(1)&lt;/script&gt;", "3"], ["Ravi", "0"], ["Meena", "4"]]);
-    expect(tables[1]!.slice(1).map((r) => nbsp(r[1]!))).toEqual(["₹1,23,45,679", "₹0", "₹999"]);
+    expect(tables[1]!.slice(1).map((r) => nbsp(r[1]!))).toEqual(["₹1,23,45,678.90", "₹0", "₹999"]);
     expect(tables[2]!.slice(1).map((r) => r[1])).toEqual(["0", "1", "2", "3", "4", "5", "6"]);
     expect(tables[2]!.slice(1).map((r) => r[0])).toEqual(["26 Nov", "27 Nov", "28 Nov", "29 Nov", "30 Nov", "1 Dec", "2 Dec"]);
     expect(tables[3]!.slice(1).map((r) => nbsp(r[1]!))).toEqual(["₹0", "₹1,00,000", "₹2,00,000", "₹3,00,000", "₹4,00,000", "₹5,00,000", "₹6,00,000"]);

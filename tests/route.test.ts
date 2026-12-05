@@ -64,6 +64,11 @@ describe("loadRoute", () => {
     expect((await loadRoute(db, OFFICER, "2026-12-04", NOW)).kind).toBe("window");
     expect((await loadRoute(db, OFFICER, "2026-11-03", NOW)).kind).toBe("window");
   });
+  it("gives the error state when the attendance query fails", async () => {
+    const { db } = await setup();
+    const bad = { from: (t: string) => (t === "attendance" ? { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "boom" } }) }) }) }) } : db.from(t)) };
+    expect(await loadRoute(bad as never, OFFICER, TODAY, NOW)).toEqual({ kind: "error" });
+  });
   it("accepts 29 days ago (then not checked in without attendance)", async () => {
     const { db } = await setup({ att: null });
     expect(await loadRoute(db, OFFICER, "2026-11-04", NOW)).toEqual({ kind: "not_checked_in", date: "2026-11-04" });

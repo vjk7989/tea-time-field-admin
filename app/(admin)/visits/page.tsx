@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DataTable, type Column } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth";
+import { formatInr } from "@/lib/money";
 import { createSupabase } from "@/lib/supabase/server";
 import { loadVisits, parseFilters, ROW_LIMIT, type VisitListRow } from "@/lib/visits";
 
@@ -27,17 +28,18 @@ const columns: Column<VisitListRow>[] = [
   { key: "officer", header: "Officer", cell: (r) => r.officer },
   { key: "area", header: "Area", cell: (r) => r.area },
   { key: "outcome", header: "Outcome", cell: (r) => (r.outcome === "order" ? "Order" : "Not converted") },
-  { key: "value", header: "Value", cell: (r) => (r.value == null ? "—" : `₹${r.value}`) },
+  { key: "value", header: "Value", cell: (r) => (r.value == null ? "—" : formatInr(r.value)) },
 ];
 
 export default async function VisitsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
   const f = parseFilters(await searchParams);
   const db = await createSupabase();
-  const [{ rows, truncated }, { data: officers }] = await Promise.all([
-    loadVisits(db, f),
+  const [loaded, { data: officers, error: officersErr }] = await Promise.all([
+    loadVisits(db, f).catch(() => null),
     db.from("profiles").select("id,full_name").eq("role", "officer").order("full_name", { ascending: true }),
   ]);
+  const { rows, truncated } = loaded ?? { rows: [], truncated: false };
   const list = (officers ?? []) as { id: string; full_name: string }[];
   return (
     <main className="flex flex-col gap-4">
@@ -70,13 +72,18 @@ export default async function VisitsPage({ searchParams }: { searchParams: Promi
           Apply
         </button>
       </form>
+      {!loaded || officersErr ? (
+        <p role="alert" className="rounded-lg border border-border bg-card p-4">
+          {loaded ? "Could not load employees. Try again." : "Could not load visits. Try again."}
+        </p>
+      ) : null}
       {truncated ? (
         <p role="status" className="rounded-md bg-[#fdf1dc] p-2 text-sm text-[#7a4000]">
           Showing first {ROW_LIMIT} visits
         </p>
       ) : null}
       <div className="overflow-x-auto">
-        <DataTable columns={columns} rows={rows} empty="No visits match these filters." />
+        {loaded ? <DataTable columns={columns} rows={rows} empty="No visits match these filters." /> : null}
       </div>
     </main>
   );

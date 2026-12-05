@@ -1,3 +1,4 @@
+import { formatInr } from "@/lib/money";
 import { istClock, KIND_LABEL, type Check, type VisitDetail } from "@/lib/visits";
 
 const Result = ({ c }: { c: Check }) => (
@@ -16,7 +17,7 @@ export function VisitBody({ v }: { v: VisitDetail }) {
     ["Phone", v.phone],
     ["Area", v.area],
     ["Outcome", v.outcome === "order" ? "Order" : "Not converted"],
-    ["Value", v.value == null ? "—" : `₹${v.value}`],
+    ["Value", v.value == null ? "—" : formatInr(v.value)],
     ["Notes", v.notes ?? v.reason ?? "—"],
     ["GPS", v.lat == null || v.lng == null ? "—" : `${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}`],
   ];

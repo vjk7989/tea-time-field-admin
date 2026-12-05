@@ -1,6 +1,7 @@
 import { RouteMap } from "@/components/route-map";
 import { requireAdmin } from "@/lib/auth";
 import { istTime, istToday } from "@/lib/ist";
+import { formatInr } from "@/lib/money";
 import { WINDOW_DAYS, isUuid, loadRoute, type RouteData } from "@/lib/route";
 import { createSupabase } from "@/lib/supabase/server";
 
@@ -46,7 +47,7 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
   const raw = first(sp.officer);
   const officer = isUuid(raw) ? raw.toLowerCase() : raw;
   const date = first(sp.date) ?? today;
-  const [{ data: officers }, result] = await Promise.all([
+  const [{ data: officers, error: officersErr }, result] = await Promise.all([
     db.from("profiles").select("id,full_name").eq("role", "officer").eq("active", true).order("full_name", { ascending: true }),
     loadRoute(db, officer, date),
   ]);
@@ -81,6 +82,16 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
         </button>
       </form>
 
+      {officersErr ? (
+        <p role="alert" className="rounded-lg border border-border bg-card p-4">
+          Could not load employees. Try again.
+        </p>
+      ) : null}
+      {result.kind === "error" ? (
+        <p role="alert" className="rounded-lg border border-border bg-card p-4">
+          Could not load this route. Try again.
+        </p>
+      ) : null}
       {result.kind === "choose" ? <Empty title="Choose an employee" /> : null}
       {result.kind === "window" ? (
         <Empty title="Date out of range" text={`Routes are kept for ${WINDOW_DAYS} days. Pick a date from the last ${WINDOW_DAYS} days, up to today.`} />
@@ -117,7 +128,7 @@ function Day({ d }: { d: RouteData }) {
                 <br />
                 <span className="text-sm text-muted-foreground">
                   {istTime(new Date(v.at))} IST &middot; {v.outcome === "order" ? "Order" : "Not converted"}
-                  {v.value != null ? ` · ₹${v.value}` : ""}
+                  {v.value != null ? ` · ${formatInr(v.value)}` : ""}
                 </span>
               </li>
             ))}

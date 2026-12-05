@@ -85,7 +85,7 @@ test("list: columns, masked phone, failed-location badge, filters, axe, no sidew
   await expect(page.getByText("+91 •••••• 3210").first()).toBeVisible();
   await expect(page.getByText(PHONE)).toHaveCount(0);
   await expect(page.getByText("Karthik Subramanian").first()).toBeVisible();
-  await expect(page.getByText("₹1450")).toBeVisible();
+  await expect(page.getByText("₹1,450")).toBeVisible();
   await noHorizontalScroll(page);
   await axeClean(page);
   await shot(page, "visits-list");

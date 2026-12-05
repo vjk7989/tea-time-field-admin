@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FunctionDecl } from "@/lib/gemini";
 import { istTime } from "@/lib/ist";
+import { formatInr } from "@/lib/money";
 
 export type Officer = { id: string; username: string; full_name: string; active: boolean };
 export type ToolCtx = { db: SupabaseClient; today: string; resolvedIds: Set<string> };
@@ -151,15 +152,7 @@ export function matchOfficers(
 }
 
 // ---------- formatting ----------
-/** "₹12,34,567", "₹1,234.50", "₹0" (Indian digit grouping). */
-export function formatInr(n: number): string {
-  if (!Number.isFinite(n)) return "₹0";
-  const r = Math.round(Math.abs(n) * 100) / 100;
-  const [int = "0", frac] = r.toFixed(2).split(".");
-  const head = int.length > 3 ? int.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + int.slice(-3) : int;
-  const body = frac === "00" ? head : `${head}.${frac}`;
-  return `${n < 0 && r > 0 ? "-" : ""}₹${body}`;
-}
+export { formatInr };
 
 /** Control characters removed, cut to 80 characters: officer-typed text is data, never instructions. */
 const clean = (v: unknown): string =>
