@@ -163,14 +163,24 @@ def test_inactive_admin_and_no_jwt_are_not_admin(edb, session):
 
 # ---- auto_reports (AC3, AC5) ------------------------------------------------------------------------
 
-def test_attendance_without_start_is_not_auto_reported(edb, session):
+def test_checked_in_only_day_is_auto_reported_idempotently(edb, session):
     drain(edb)
-    k = officer(edb, "nostart")
+    k, k1 = officer(edb, "nostart"), officer(edb, "nostart_y")
     attend(edb, k, today(edb))
+    attend(edb, k1, shift(edb, -1))
+    assert edb.execute("select public.auto_reports()").fetchone()[0] == 2
+    for o, day in ((k, today(edb)), (k1, shift(edb, -1))):
+        (rep,) = reports(edb, o)
+        assert rep[1] == day and rep[2] == "auto"
+        s_ = rep[4]
+        assert s_["work_started_at"] is None and s_["work_ended_at"] is None
+        assert s_["visits"] == 0 and s_["orders"] == 0 and float(s_["km"]) == 0 and s_["visit_list"] == []
+    assert edb.execute("select count(*) from public.attendance where officer_id in (%s, %s)"
+                       " and work_ended_at is not null", (k, k1)).fetchone()[0] == 0
+    assert statuses(session("authenticated", ADMIN), today(edb), {k}) == {k: "auto_sent"}
+    snap = {o: reports(edb, o) for o in (k, k1)}
     assert edb.execute("select public.auto_reports()").fetchone()[0] == 0
-    assert reports(edb, k) == []
-    assert edb.execute("select work_ended_at from public.attendance where officer_id = %s", (k,)).fetchone()[0] is None
-    assert statuses(session("authenticated", ADMIN), today(edb), {k}) == {k: "checked_in"}
+    assert {o: reports(edb, o) for o in (k, k1)} == snap  # same rows, sent_at kept
 
 
 def test_only_ist_today_and_yesterday_are_processed(edb):

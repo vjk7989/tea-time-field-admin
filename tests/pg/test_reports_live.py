@@ -67,14 +67,19 @@ def test_auto_reports(world, admin_conn, session):
         " and a.work_started_at is not null and not exists (select 1 from public.daily_reports r"
         " where r.officer_id = a.officer_id and r.work_date = a.work_date)").fetchone()[0]
     assert pending >= 1
+    # every attendance of today without a report is covered, including K who never tapped Start work
+    pending = admin_conn.execute(
+        "select count(*) from public.attendance a where a.work_date between public.ist_today() - 1 and public.ist_today()"
+        " and not exists (select 1 from public.daily_reports r"
+        " where r.officer_id = a.officer_id and r.work_date = a.work_date)").fetchone()[0]
     assert admin_conn.execute("select public.auto_reports()").fetchone()[0] == pending
     reps = dict(admin_conn.execute(
         "select officer_id::text, sent_via::text from public.daily_reports"
         " where work_date = %s::date and officer_id in (%s, %s, %s, %s)", (ist_day(), F, S, K, N)).fetchall())
-    assert reps == {F: "finish", S: "auto"}
+    assert reps == {F: "finish", S: "auto", K: "auto"}
     ended = "select work_ended_at is not null from public.attendance where officer_id = %s"
     assert admin_conn.execute(ended, (S,)).fetchone()[0]
-    assert not admin_conn.execute(ended, (K,)).fetchone()[0]
+    assert not admin_conn.execute(ended, (K,)).fetchone()[0]  # never started: no work_ended_at invented
     assert admin_conn.execute(q, (F,)).fetchone() == before  # finish report not overwritten
     assert admin_conn.execute("select public.auto_reports()").fetchone()[0] == 0
     # finish_work after the auto report returns it; still one row
@@ -88,6 +93,8 @@ def test_auto_reports(world, admin_conn, session):
 
 def test_009_reapplies(admin_conn):
     apply_sql(admin_conn, next(m for m in MIGRATIONS if m.name == "009_reports.sql"))
+    # 009 redefines auto_reports/reports_for_day; put the later 013 definitions back for the tests below
+    apply_sql(admin_conn, next(m for m in MIGRATIONS if m.name == "013_fx1.sql"))
 
 
 def test_auto_reports_backfills_yesterday_and_past_day_keeps_deactivated(world, admin_conn, session):

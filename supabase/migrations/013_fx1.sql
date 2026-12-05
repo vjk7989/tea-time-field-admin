@@ -47,7 +47,7 @@ $$;
 revoke execute on function public.reports_for_day(date) from public, anon;
 grant  execute on function public.reports_for_day(date) to authenticated;
 
--- Cron / service only. Ends today's and yesterday's started days (backfills a missed run) that have no report and builds 'auto' reports.
+-- Cron / service only. Builds 'auto' reports for every attendance of IST today and yesterday (backfills a missed run) that has no report; ends started days, a check-in-only day gets zero visits and km.
 -- The attendance row lock serialises with finish_work; the report check is repeated under the lock.
 create or replace function public.auto_reports()
   returns int
@@ -60,8 +60,7 @@ begin
   for v_att in
     select a.id, a.officer_id, a.work_date
       from public.attendance a
-     where a.work_date >= public.ist_today() - 1
-       and a.work_started_at is not null
+     where a.work_date between public.ist_today() - 1 and public.ist_today()
        and not exists (select 1 from public.daily_reports r
                         where r.officer_id = a.officer_id and r.work_date = a.work_date)
   loop
@@ -71,7 +70,7 @@ begin
                       where r.officer_id = v_att.officer_id and r.work_date = v_att.work_date) then
         update public.attendance
            set work_ended_at = coalesce(work_ended_at, pg_catalog.now())
-         where id = v_att.id;
+         where id = v_att.id and work_started_at is not null;
         perform public.build_daily_report(v_att.officer_id, v_att.work_date, 'auto');
         v_count := v_count + 1;
       end if;
