@@ -9,7 +9,7 @@ export const SELFIE_BUCKET = "checkin-selfies";
 const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const SELFIE_PATH = new RegExp(`^${SELFIE_BUCKET}/${UUID}/[0-9]{4}-[0-9]{2}-[0-9]{2}/${UUID}[.]jpg$`);
 const COLS =
-  "id,username,full_name,hq,active,beat,distributor_name,joint_working,joint_role,joint_name,checked_in_at,work_started_at,selfie_path,visits_today,orders_today,last_seen,status,location_off_since";
+  "id,username,full_name,hq,active,beat,distributor_name,joint_working,joint_role,joint_name,checked_in_at,work_started_at,selfie_path,visits_today,orders_today,last_seen,status,location_off_since,location_mismatch";
 
 const STATUSES = ["not_checked_in", "checked_in", "working", "finished"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -33,6 +33,8 @@ const viewRow = z.object({
   last_seen: z.string().nullable(),
   status: z.enum(STATUSES),
   location_off_since: z.string().nullable(),
+  /** 014; absent on a database that has not run it. */
+  location_mismatch: z.boolean().nullish(),
 });
 type ViewRow = z.infer<typeof viewRow>;
 
@@ -52,6 +54,8 @@ export type EmployeeRow = {
   visits: number;
   orders: number;
   seen: Seen;
+  /** A web and an app ping disagree on where the officer is (014). */
+  mismatch: boolean;
   route: string;
   actions: null;
 };
@@ -108,6 +112,7 @@ export async function loadEmployees(db: SupabaseClient, date: string, now: Date 
     visits: r.visits_today ?? 0,
     orders: r.orders_today ?? 0,
     seen: seenOf(r, now),
+    mismatch: r.location_mismatch === true,
     route: `/routes?${new URLSearchParams({ officer: r.id, date })}`,
     actions: null,
   }));

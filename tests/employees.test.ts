@@ -62,6 +62,12 @@ describe("loadEmployees", () => {
     expect(r.route).toBe("/routes?officer=00000000-0000-4000-8000-000000000001&date=2026-12-03");
   });
 
+  it("mismatch comes from location_mismatch; a missing column reads as false", async () => {
+    const { db } = await setup([row(1, { location_mismatch: true }), row(2)]);
+    const out = await loadEmployees(db, "2026-12-03", NOW);
+    expect(out.map((r) => r.mismatch)).toEqual([true, false]);
+  });
+
   it("200 officers: a single sign call that holds only the DB paths", async () => {
     const rows = Array.from({ length: 200 }, (_, i) => row(i + 1, { selfie_path: SELFIE, checked_in_at: "2026-12-03T03:45:00Z", status: "checked_in" }));
     const { db, fake } = await setup(rows);

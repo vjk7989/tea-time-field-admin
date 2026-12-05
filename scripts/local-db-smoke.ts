@@ -94,6 +94,23 @@ try {
   );
   check(pings.accepted === 2 && pings.rejected === 0 && pings.tracking === true, `add_pings accepted 2 (${JSON.stringify(pings)})`);
 
+  // 014 tracker: pair as the officer, claim as anon (the field server's anon client), then status and app pings.
+  const anon = createClient(url, FAKE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const deviceId = randomUUID();
+  const challenge = "C".repeat(43);
+  await must(me.rpc("pair_device", { p_device_id: deviceId, p_challenge: challenge }), "pair_device");
+  check((await anon.rpc("claim_tracker", { p_device_id: deviceId, p_challenge: "D".repeat(43), p_token_hash: "t0k" })).data === false, "claim_tracker with a wrong challenge is false");
+  check((await anon.rpc("claim_tracker", { p_device_id: deviceId, p_challenge: challenge, p_token_hash: "t0k" })).data === true, "anon claim_tracker succeeds once");
+  check((await anon.rpc("claim_tracker", { p_device_id: deviceId, p_challenge: challenge, p_token_hash: "t1k" })).data === false, "second claim_tracker is false");
+  const status = await must(anon.rpc("tracker_status", { p_token_hash: "t0k" }), "tracker_status");
+  check(status.track === true && status.until.endsWith("T21:00:00+05:30") && typeof status.name === "string", `tracker_status (${JSON.stringify(status)})`);
+  check((await anon.rpc("tracker_status", { p_token_hash: "nope" })).data === null, "tracker_status with an unknown token is null");
+  const app = await must(anon.rpc("tracker_add_pings", { p_token_hash: "t0k", p_points: [{ lat: g.lat + 0.01, lng: g.lng, accuracy: 10, recorded_at: fix(40).at }] }), "tracker_add_pings");
+  check(app.accepted === 1 && app.track === true, `tracker_add_pings accepted 1 (${JSON.stringify(app)})`);
+  check((await anon.rpc("tracker_add_pings", { p_token_hash: "nope", p_points: [] })).error?.message === "bad_token", "tracker_add_pings with an unknown token raises bad_token");
+  check((await anon.rpc("add_pings", { p_points: [] })).error !== null, "anon cannot call add_pings");
+  check((await me.from("tracker_devices").select("*")).data?.length === 0, "an officer cannot read tracker_devices");
+
   const photos = [];
   for (const kind of ["shop_front", "shop_banner", "shop_selfie"]) {
     photos.push({ kind, path: await upload(me, "visit-photos", uid, today), lat: g.lat, lng: g.lng, accuracy_m: 15, taken_at: fix().at });
@@ -120,6 +137,9 @@ try {
     const boss = await login(base, String(admin.username), DEMO_ADMIN_PASSWORD);
     const day = await must(boss.from("employee_today_v").select("*").eq("id", uid), "employee_today_v");
     check(day.length === 1 && day[0].status === "finished" && day[0].visits_today === 1 && day[0].orders_today === 1, `${label}: employee_today_v shows the officer finished with 1 visit`);
+    const appPings = await must(boss.from("location_pings").select("*").eq("officer_id", uid).eq("source", "app"), "location_pings");
+    check(appPings.length === 1 && appPings[0].device_id === deviceId, `${label}: admin sees the app ping with its device_id`);
+    check(day[0].location_mismatch === true, `${label}: web and app pings 1 km apart set location_mismatch`);
     const vv = await must(boss.from("visits_v").select("*").eq("officer_id", uid).eq("work_date", today), "visits_v");
     check(vv.length === 1 && vv[0].shop_name === "Smoke Stores", `${label}: visits_v has the visit`);
     const list = await must(boss.rpc("reports_for_day", { p_date: today }), "reports_for_day");

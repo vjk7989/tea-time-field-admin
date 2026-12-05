@@ -97,7 +97,7 @@ def world(admin_conn, session):
 # ---- migrations ---------------------------------------------------------------------------
 
 def test_all_migrations_apply_in_order(admin_conn):
-    names = ["schema", "rls", "storage", "checkin", "record_visit", "pings", "daily_report", "employee_view", "reports", "analytics", "sales_summary", "retention", "fx1"]
+    names = ["schema", "rls", "storage", "checkin", "record_visit", "pings", "daily_report", "employee_view", "reports", "analytics", "sales_summary", "retention", "fx1", "tracker"]
     assert [m.name for m in MIGRATIONS] == [f"{i:03d}_{n}.sql" for i, n in enumerate(names, 1)]
     assert admin_conn.execute("select to_regclass('public.employee_today_v')").fetchone()[0]
 
@@ -192,7 +192,8 @@ def test_anon_selects_nothing_and_executes_nothing(world, admin_conn, session):
         "select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace"
         " where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')"
         " and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')").fetchall()]  # skip extension (citext) functions
-    assert leaks == []
+    # 014: the device-token endpoints are deliberately callable by anon
+    assert sorted(leaks) == ["claim_tracker(uuid,text,text)", "tracker_add_pings(text,jsonb)", "tracker_status(text)"]
     assert anon.err("select public.ist_today()").sqlstate == "42501"
     assert anon.err("select public.finish_work()").sqlstate == "42501"
     assert anon.err("select public.add_pings('[]')").sqlstate == "42501"

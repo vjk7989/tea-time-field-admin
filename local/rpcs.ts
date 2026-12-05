@@ -97,7 +97,7 @@ export function registerFieldRpcs(fake: Fake, clock: () => Date = () => new Date
   const attendanceOf = (uid: string) => t("attendance").find((a) => a.officer_id === uid && a.work_date === today());
 
   /** 006 _insert_pings for one source. */
-  function insertPings(uid: string, points: unknown, source: string) {
+  function insertPings(uid: string, points: unknown, source: string, device: string | null = null) {
     if (!Array.isArray(points) || points.length > 60) fail("bad_input");
     const att = attendanceOf(uid);
     if (!att || !att.work_started_at) return { accepted: 0, rejected: points.length, tracking: false };
@@ -135,7 +135,7 @@ export function registerFieldRpcs(fake: Fake, clock: () => Date = () => new Date
         rejected++;
         continue;
       }
-      const row: Row = { id: randomUUID(), officer_id: uid, lat: p.lat, lng: p.lng, accuracy_m: p.acc, recorded_at: new Date(p.t).toISOString(), source };
+      const row: Row = { id: randomUUID(), officer_id: uid, lat: p.lat, lng: p.lng, accuracy_m: p.acc, recorded_at: new Date(p.t).toISOString(), source, device_id: device };
       t("location_pings").push(row);
       mine.push(row);
       accepted++;
@@ -189,12 +189,76 @@ export function registerFieldRpcs(fake: Fake, clock: () => Date = () => new Date
     if (!validFix(lat, lng) || acc === null || acc <= 0 || acc > 100 || Number.isNaN(fix) || fix < now - 120 * SEC || fix > now + 60 * SEC) fail("bad_input");
     att.work_started_at = new Date(now).toISOString();
     if (!t("location_pings").some((p) => p.officer_id === uid && (p.source ?? "web") === "web" && ms(p.recorded_at) === fix)) {
-      t("location_pings").push({ id: randomUUID(), officer_id: uid, lat, lng, accuracy_m: acc, recorded_at: new Date(fix).toISOString(), source: "web" });
+      t("location_pings").push({ id: randomUUID(), officer_id: uid, lat, lng, accuracy_m: acc, recorded_at: new Date(fix).toISOString(), source: "web", device_id: null });
     }
     return att.work_started_at;
   });
 
   fake.rpc("add_pings", (a, ctx) => insertPings(officer(ctx), a.p_points, "web"));
+
+  // 014 tracker (docs/android-contract.md). tracker_devices is a base table with no read policy (local/db.ts).
+  const devices = () => t("tracker_devices");
+  const cutoff = () => Date.parse(`${today()}T00:00:00Z`) - IST_MS + 21 * 3600 * SEC;
+  const activeOfficer = (id: unknown) => t("profiles").some((p) => p.id === id && p.role === "officer" && p.active);
+  const track = (uid: string) => {
+    const att = attendanceOf(uid);
+    return activeOfficer(uid) && clock().getTime() < cutoff() && !!att?.work_started_at && !att.work_ended_at;
+  };
+  const deviceOf = (hash: unknown) => {
+    const d = typeof hash === "string" ? devices().find((x) => x.token_hash === hash && !x.revoked_at) : undefined;
+    return d && activeOfficer(d.officer_id) ? d : undefined;
+  };
+
+  fake.rpc("pair_device", (a, ctx) => {
+    const uid = officer(ctx);
+    if (typeof a.p_device_id !== "string" || !new RegExp(`^${UUID}$`).test(a.p_device_id) || typeof a.p_challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(a.p_challenge)) fail("bad_input");
+    const fresh = { officer_id: uid, challenge: a.p_challenge, challenge_expires_at: new Date(clock().getTime() + 10 * MIN).toISOString(), token_hash: null, paired_at: null, revoked_at: null };
+    const row = devices().find((d) => d.device_id === a.p_device_id);
+    if (row) Object.assign(row, fresh);
+    else devices().push({ device_id: a.p_device_id, ...fresh, last_seen_at: null });
+    return null;
+  });
+
+  fake.rpc(
+    "claim_tracker",
+    (a) => {
+      const d = devices().find((x) => x.device_id === a.p_device_id);
+      if (!d || typeof a.p_token_hash !== "string" || !d.challenge || d.challenge !== a.p_challenge || ms(d.challenge_expires_at) <= clock().getTime() || d.token_hash) return false;
+      Object.assign(d, { token_hash: a.p_token_hash, paired_at: clock().toISOString(), challenge: null, challenge_expires_at: null });
+      return true;
+    },
+    { anon: true },
+  );
+
+  fake.rpc(
+    "tracker_status",
+    (a) => {
+      const d = deviceOf(a.p_token_hash);
+      if (!d) return null;
+      d.last_seen_at = clock().toISOString();
+      const name = t("profiles").find((p) => p.id === d.officer_id)?.full_name;
+      return { track: track(String(d.officer_id)), until: `${today()}T21:00:00+05:30`, name };
+    },
+    { anon: true },
+  );
+
+  fake.rpc(
+    "tracker_add_pings",
+    (a) => {
+      const d = deviceOf(a.p_token_hash);
+      if (!d) fail("bad_token");
+      d.last_seen_at = clock().toISOString();
+      const uid = String(d.officer_id);
+      // contract keys (accuracy, recorded_at) to the keys insertPings reads (acc, t)
+      const points = Array.isArray(a.p_points)
+        ? a.p_points.map((e: unknown) => (e && typeof e === "object" ? { lat: (e as Row).lat, lng: (e as Row).lng, acc: (e as Row).accuracy, t: (e as Row).recorded_at } : e))
+        : a.p_points;
+      if (clock().getTime() >= cutoff()) return { accepted: 0, track: false };
+      const r = insertPings(uid, points, "app", String(d.device_id));
+      return { accepted: r.accepted, track: track(uid) };
+    },
+    { anon: true },
+  );
 
   /** Latest visit to the shop (strictly before `before`) with its officer's name. */
   const lastVisit = (shopId: unknown, before = Infinity) => {

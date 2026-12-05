@@ -42,7 +42,7 @@ import { LiveMap } from "@/components/live-map";
 import { formatInr } from "@/lib/charts";
 import type { LiveRow } from "@/lib/live";
 
-const ALLOWED = ["id", "name", "lat", "lng", "last_seen", "status", "visits", "orders", "location_off_since", "order_value"].sort();
+const ALLOWED = ["id", "name", "lat", "lng", "last_seen", "status", "visits", "orders", "location_off_since", "location_mismatch", "order_value"].sort();
 const ATT = "00000000-0000-4000-8000-0000000e7c01";
 /** Stand-in for the admin RPC order_totals_today (013): the IST-day cut is tested in tests/pg/test_reports_live.py. */
 const totals = (fake: ReturnType<typeof createFake>, rows: { officer_id: string; order_value: number | null }[]) =>
@@ -320,6 +320,7 @@ const row = (o: Partial<LiveRow> & { id: string }): LiveRow => ({
   visits: 0,
   orders: 0,
   location_off_since: null,
+  location_mismatch: false,
   order_value: 0,
   ...o,
 });
@@ -573,6 +574,11 @@ describe("LiveMap markup", () => {
     ]);
     expect(kpiText(m, "Location off")).toBe("2");
     expect(m.match(/>Location off<\/span>/g)).toHaveLength(2);
+  });
+
+  it("location_mismatch set: the Location mismatch badge only on that row", () => {
+    const m = html([row({ id: "a", name: "Mis", lat: 13, lng: 80, location_mismatch: true }), row({ id: "b", name: "Ok" })]);
+    expect(m.match(/>Location mismatch<\/span>/g)).toHaveLength(1);
   });
 
   it("a last_seen in the future renders a time, not NaN or Invalid", () => {

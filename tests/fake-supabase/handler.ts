@@ -77,6 +77,7 @@ export function createFake(options: FakeOptions = {}) {
   const state: FakeState = { ...emptyState(), ...structuredClone(initial) };
   const calls: Call[] = [];
   const rpcs = new Map<string, RpcHandler>();
+  const anonRpcs = new Set<string>();
   const failures: { prefix: string; failure: Failure }[] = [];
   let now = () => Date.now();
 
@@ -338,7 +339,9 @@ export function createFake(options: FakeOptions = {}) {
   }
 
   async function rest(req: Request, url: URL, sub: string): Promise<Response> {
-    const a = authenticate(req);
+    // The anon key as Bearer may call only the RPCs registered with { anon: true } (GRANT ... TO anon); nothing else.
+    const anonCall = req.headers.get("authorization") === `Bearer ${anonKey}` && sub.startsWith("rpc/") && anonRpcs.has(sub.slice(4));
+    const a = anonCall ? ({ user: null, role: "anon", sessionId: "" } satisfies Auth) : authenticate(req);
     if (a instanceof Response) return a;
     if (sub.startsWith("rpc/")) {
       const name = sub.slice(4);
@@ -365,7 +368,7 @@ export function createFake(options: FakeOptions = {}) {
                 id: p.id, username: p.username, full_name: p.full_name, hq: p.hq, active: p.active, attendance_id: null, beat: null,
                 distributor_name: null, joint_working: null, joint_role: null, joint_name: null, checked_in_at: null, work_started_at: null,
                 work_ended_at: null, selfie_path: null, visits_today: 0, orders_today: 0, last_lat: null, last_lng: null, last_seen: null,
-                status: "not_checked_in", location_off_since: null,
+                status: "not_checked_in", location_off_since: null, location_mismatch: false,
               })),
           ]
         : stored;
@@ -541,8 +544,9 @@ export function createFake(options: FakeOptions = {}) {
     addUser,
     tokenFor,
     serviceKey: FAKE_SERVICE_KEY,
-    rpc(name: string, fn: RpcHandler) {
+    rpc(name: string, fn: RpcHandler, opts: { anon?: boolean } = {}) {
       rpcs.set(name, fn);
+      if (opts.anon) anonRpcs.add(name);
     },
     failNext(pathPrefix: string, failure: Failure) {
       failures.push({ prefix: pathPrefix, failure });
@@ -556,6 +560,7 @@ export function createFake(options: FakeOptions = {}) {
       calls.length = 0;
       failures.length = 0;
       rpcs.clear();
+      anonRpcs.clear();
     },
     setClock(fn: () => number) {
       now = fn;
