@@ -161,6 +161,11 @@ describe("resolveWindow edge dates (AC3, §2.11)", () => {
 
 // ---------------------------------------------------------------- matching
 describe("matchOfficers edges (AC2)", () => {
+  it("a username resolves exactly even when two officers share a full name", () => {
+    const twins = [{ ...KUMAR, id: "t1", username: "ravi1", full_name: "Ravi Twin" }, { ...KUMAR, id: "t2", username: "ravi2", full_name: "Ravi Twin" }];
+    expect(matchOfficers("Ravi Twin", twins).status).toBe("ambiguous");
+    expect(matchOfficers("RAVI2", twins).officer?.id).toBe("t2");
+  });
   it("extra whitespace, tabs and case", () => {
     for (const q of ["  Ravi   Kumar  ", "RAVI\tKUMAR", "ravi\nkumar", "rAvI kUmAr"]) expect(matchOfficers(q, BASE).officer?.id, q).toBe(KUMAR.id);
   });
@@ -194,11 +199,11 @@ describe("matchOfficers edges (AC2)", () => {
     const user = off("kumar", "Someone Else");
     expect(matchOfficers("Kumar", [KUMAR, user]).officer?.id).toBe(user.id);
   });
-  it("exact tie (username of one, full name of another) is ambiguous with only those two", () => {
+  it("a username match wins over another officer's full name", () => {
     const a = off("ravi kumar", "Different Person");
     const m = matchOfficers("ravi kumar", [KUMAR, SHANKAR, a]);
-    expect(m.status).toBe("ambiguous");
-    expect(m.choices?.map((o) => o.id).sort()).toEqual([KUMAR.id, a.id].sort());
+    expect(m.status).toBe("found");
+    expect(m.officer?.id).toBe(a.id);
   });
   it("same-name officers, one inactive: ambiguous with both", () => {
     const twin = off("ravi.kumar2", "Ravi Kumar", false);
