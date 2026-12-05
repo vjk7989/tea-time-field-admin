@@ -139,14 +139,14 @@ def test_reports_for_day_future_date_all_not_checked_in(edb, session):
     assert len(rows) == active and {r[0] for r in rows} == {"not_checked_in"}
 
 
-def test_reports_for_day_one_row_per_active_officer_only(edb, session):
+def test_reports_for_day_one_row_per_officer_active_or_who_worked(edb, session):
     on, off = officer(edb, "on"), officer(edb, "off", active=False)
     day = shift(edb, -3)
     attend(edb, off, day, started=True)
     a = session("authenticated", ADMIN)
     ids = [r[0] for r in a.q("select officer_id::text from public.reports_for_day(%s::date)", (day,))]
     assert len(ids) == len(set(ids))
-    assert on in ids and off not in ids
+    assert on in ids and off in ids  # deactivated but worked that day
     assert ADMIN not in ids and ADMIN_OFF not in ids
     edb.execute("update public.profiles set active = true where id = %s", (off,))
     try:
@@ -173,13 +173,13 @@ def test_attendance_without_start_is_not_auto_reported(edb, session):
     assert statuses(session("authenticated", ADMIN), today(edb), {k}) == {k: "checked_in"}
 
 
-def test_only_ist_today_is_processed(edb):
+def test_only_ist_today_and_yesterday_are_processed(edb):
     drain(edb)
     y, t = officer(edb, "yday"), officer(edb, "tmrw")
     attend(edb, y, shift(edb, -1), started=True)
     attend(edb, t, shift(edb, 1), started=True)
-    assert edb.execute("select public.auto_reports()").fetchone()[0] == 0
-    assert reports(edb, y) == [] and reports(edb, t) == []
+    assert edb.execute("select public.auto_reports()").fetchone()[0] == 1  # today and yesterday only
+    assert len(reports(edb, y)) == 1 and reports(edb, t) == []
 
 
 def test_ended_without_report_keeps_work_ended_at(edb, session):
