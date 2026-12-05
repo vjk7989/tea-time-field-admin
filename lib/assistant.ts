@@ -119,7 +119,7 @@ export function numbersOk(answer: string, results: unknown[], userMessage: strin
   for (const w of userMessage.toLowerCase().match(/[a-z]+/g) ?? []) if (WORD_NUM.indexOf(w) > 0) addNumber(allowed, WORD_NUM.indexOf(w));
   // Today vouches only for itself as a whole date phrase, never for its parts.
   const phrases = [today, dmy(today, true), dmy(today, false)];
-  const rest = phrases.reduce((t, p) => t.split(p).join(" "), answer);
+  const rest = phrases.reduce((t, p) => t.split(p).join(" "), answer).replace(/^[ \t]*(?:[-*•][ \t]+)?\d+[.)] /gm, " ");
   return numbersIn(rest).every((n) => allowed.has(key(n.value)));
 }
 

@@ -14,6 +14,7 @@ const USERNAME_RE = /^[a-z0-9_.]{3,30}$/; // same as login
 const BAN_FOREVER = "876000h";
 const MSG_NOT_FOUND = "Not found";
 const MSG_FAILED = "Something went wrong. Please try again.";
+const MSG_UNBAN_FAILED = "Password changed, but the account could not be re-enabled. Use Reactivate.";
 const MSG_PASSWORD = "Password must be 10 to 72 characters.";
 
 const createLimiter = new RateLimiter(10, 60_000);
@@ -125,7 +126,8 @@ export async function resetPassword(officerId: string, fd: FormData): Promise<Fo
     // Sign the officer out everywhere: ban, then restore the state the profile says (a deactivated officer stays banned).
     const { data } = await db.from("profiles").select("active").eq("id", id).maybeSingle();
     if ((await adminAuth().auth.admin.updateUserById(id, { ban_duration: BAN_FOREVER })).error) return fail(MSG_FAILED);
-    if ((await adminAuth().auth.admin.updateUserById(id, { ban_duration: data?.active === false ? BAN_FOREVER : "none" })).error) return fail(MSG_FAILED);
+    const restore = () => adminAuth().auth.admin.updateUserById(id, { ban_duration: data?.active === false ? BAN_FOREVER : "none" });
+    if ((await restore()).error && (await restore()).error) return fail(MSG_UNBAN_FAILED);
   } catch {
     return fail(MSG_FAILED);
   }
