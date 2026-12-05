@@ -17,6 +17,7 @@ const MSG_FAILED = "Something went wrong. Please try again.";
 const MSG_PASSWORD = "Password must be 10 to 72 characters.";
 
 const createLimiter = new RateLimiter(10, 60_000);
+const resetLimiter = new RateLimiter(10, 60_000);
 
 const fail = (error: string): FormState => ({ ok: false, error });
 const text = (fd: FormData, k: string) => {
@@ -113,12 +114,18 @@ export async function resetPassword(officerId: string, fd: FormData): Promise<Fo
   const admin = await requireAdmin();
   await assertSameOrigin();
   const id = String(officerId);
-  if (!(await officerTarget(admin, id))) return fail(MSG_NOT_FOUND);
+  const db = await officerTarget(admin, id);
+  if (!db) return fail(MSG_NOT_FOUND);
   const password = text(fd, "password");
   if (!passwordOk(password)) return fail(MSG_PASSWORD);
+  if (!resetLimiter.hit(admin.id).ok) return fail("Too many password resets. Try again in a minute.");
   try {
     const { error } = await adminAuth().auth.admin.updateUserById(id, { password });
     if (error) return fail(MSG_FAILED);
+    // Sign the officer out everywhere: ban, then restore the state the profile says (a deactivated officer stays banned).
+    const { data } = await db.from("profiles").select("active").eq("id", id).maybeSingle();
+    if ((await adminAuth().auth.admin.updateUserById(id, { ban_duration: BAN_FOREVER })).error) return fail(MSG_FAILED);
+    if ((await adminAuth().auth.admin.updateUserById(id, { ban_duration: data?.active === false ? BAN_FOREVER : "none" })).error) return fail(MSG_FAILED);
   } catch {
     return fail(MSG_FAILED);
   }

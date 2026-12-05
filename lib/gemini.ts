@@ -12,7 +12,7 @@ const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 /** GEMINI_FAKE_URL is a test-only override: honoured outside production, or when E2E=1. */
 function baseUrl(): string {
   const fake = process.env.GEMINI_FAKE_URL;
-  return fake && (process.env.NODE_ENV !== "production" || process.env.E2E === "1") ? fake : BASE;
+  return fake && !process.env.K_SERVICE && (process.env.NODE_ENV !== "production" || process.env.E2E === "1") ? fake : BASE;
 }
 
 type Reason = "timeout" | "rate_limited" | "error" | "blocked";

@@ -2,7 +2,7 @@
 
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { assertSameOrigin, requireAdmin } from "@/lib/auth";
 import { answer, type Reply } from "@/lib/assistant";
 import { assistantEnabled } from "@/lib/env";
 import { istToday } from "@/lib/ist";
@@ -33,6 +33,7 @@ async function sessionKey(adminId: string, db: Awaited<ReturnType<typeof createS
 
 export async function sendMessage(_prev: ChatState, fd: FormData): Promise<ChatState> {
   const admin = await requireAdmin();
+  await assertSameOrigin();
   if (!assistantEnabled()) notFound();
   if (!limiter.hit(admin.id).ok) return { error: "Too many messages. Wait a minute and try again." };
   const parsed = input.safeParse(fd.get("message"));

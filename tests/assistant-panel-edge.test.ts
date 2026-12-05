@@ -12,7 +12,7 @@ import { fakeGemini, textReply, type FakeReply } from "./fake-gemini.ts";
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", redirect: vi.fn(), notFound: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn(), cookies: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ requireAdmin: vi.fn(async () => ({ id: "a1" })) }));
+vi.mock("@/lib/auth", () => ({ requireAdmin: vi.fn(async () => ({ id: "a1" })), assertSameOrigin: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabase: vi.fn() }));
 vi.mock("@/components/unread-badge", () => ({ UnreadBadge: () => null }));
 vi.mock("@/app/(auth)/login/actions", () => ({ logout: vi.fn() }));
