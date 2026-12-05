@@ -1,5 +1,5 @@
 import "server-only";
-import { PHONE_RE, normalizePhone } from "@/lib/phone";
+import { PHONE_RE, normalizePhone } from "./phone.ts";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;
