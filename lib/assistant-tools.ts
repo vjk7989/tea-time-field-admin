@@ -136,6 +136,8 @@ export function matchOfficers(
   const q = fold(query);
   const qt = tokens(query);
   if (!q || qt.length === 0) return { status: "not_found" };
+  const byUser = officers.filter((o) => fold(o.username) === q);
+  if (byUser.length === 1) return { status: "found", officer: byUser[0] };
   const exact = officers.filter((o) => fold(o.username) === q || fold(o.full_name) === q);
   if (exact.length === 1) return { status: "found", officer: exact[0] };
   if (exact.length > 1) return { status: "ambiguous", choices: exact };
