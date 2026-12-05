@@ -60,7 +60,13 @@ const makeColumns = (onManage: (id: string) => void): Column<EmployeeRow>[] => [
   },
   { key: "visits", header: "Visits today", cell: (r) => r.visits },
   { key: "orders", header: "Orders", cell: (r) => r.orders },
-  { key: "seen", header: "Last seen", cell: (r) => (r.seen.kind === "off" ? <Badge variant="error">{r.seen.text}</Badge> : r.seen.text) },
+  { key: "seen", header: "Last seen", cell: (r) => (
+      <>
+        {r.seen.kind === "off" ? <Badge variant="error">{r.seen.text}</Badge> : r.seen.text}
+        {r.mismatch ? <Badge variant="error">Location mismatch</Badge> : null}
+      </>
+    ),
+  },
   {
     key: "route",
     header: "Route",

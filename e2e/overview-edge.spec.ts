@@ -9,7 +9,7 @@ import { axeClean, loginAs, noHorizontalScroll } from "./helpers";
 const APP_PORT = process.env.E2E_APP_PORT ?? "3200";
 const XSS_IMG = '<img src=x onerror="window.__xss=1">';
 const XSS_SCRIPT = "<script>window.__xss=2</script>";
-const ALLOWED = ["id", "name", "lat", "lng", "last_seen", "status", "visits", "orders", "location_off_since", "order_value"].sort();
+const ALLOWED = ["id", "name", "lat", "lng", "last_seen", "status", "visits", "orders", "location_off_since", "location_mismatch", "order_value"].sort();
 
 type Row = {
   id: string;
@@ -21,6 +21,7 @@ type Row = {
   visits: number;
   orders: number;
   location_off_since: string | null;
+  location_mismatch: boolean;
   order_value: number;
 };
 const row = (id: string, o: Partial<Row> = {}): Row => ({
@@ -33,6 +34,7 @@ const row = (id: string, o: Partial<Row> = {}): Row => ({
   visits: 0,
   orders: 0,
   location_off_since: null,
+  location_mismatch: false,
   order_value: 0,
   ...o,
 });

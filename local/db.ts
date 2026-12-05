@@ -26,6 +26,7 @@ const policies: Record<string, Policy> = {
   profiles: ownerPolicy("id"),
   employee_today_v: ownerPolicy("id"),
   shops: () => true,
+  tracker_devices: () => false, // security-definer functions only (014)
 };
 
 export const localEnv = (port: number) => ({

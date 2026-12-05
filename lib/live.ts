@@ -10,6 +10,7 @@ export type LiveRow = {
   visits: number;
   orders: number;
   location_off_since: string | null;
+  location_mismatch: boolean;
   order_value: number;
 };
 
@@ -24,6 +25,7 @@ type ViewRow = {
   last_lng: number | null;
   last_seen: string | null;
   location_off_since: string | null;
+  location_mismatch?: boolean | null;
 };
 
 /** Today's officers from employee_today_v plus today's order value; null when a query fails. */
@@ -40,7 +42,7 @@ async function load(db: SupabaseClient): Promise<LiveRow[] | null> {
   const [view, orders] = await Promise.all([
     db
       .from("employee_today_v")
-      .select("id,full_name,status,attendance_id,visits_today,orders_today,last_lat,last_lng,last_seen,location_off_since")
+      .select("id,full_name,status,attendance_id,visits_today,orders_today,last_lat,last_lng,last_seen,location_off_since,location_mismatch")
       .eq("active", true)
       .order("full_name", { ascending: true })
       .abortSignal(AbortSignal.timeout(5000)),
@@ -61,6 +63,7 @@ async function load(db: SupabaseClient): Promise<LiveRow[] | null> {
     visits: r.visits_today,
     orders: r.orders_today,
     location_off_since: r.location_off_since,
+    location_mismatch: r.location_mismatch === true,
     order_value: value.get(r.id) ?? 0,
   }));
 }

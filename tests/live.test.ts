@@ -73,10 +73,11 @@ describe("GET /api/live", () => {
     const body = (await res.json()) as Record<string, unknown>[];
     expect(body.map((r) => r.id)).toEqual(["a", "b"]); // ordered by name; inactive hidden
     expect(Object.keys(body[1]!).sort()).toEqual(
-      ["id", "name", "lat", "lng", "last_seen", "status", "visits", "orders", "location_off_since", "order_value"].sort(),
+      ["id", "name", "lat", "lng", "last_seen", "status", "visits", "orders", "location_off_since", "location_mismatch", "order_value"].sort(),
     );
     expect(body[1]).toMatchObject({ name: "Meena Sundaram", lat: 9.9252, lng: 78.1198, visits: 3, orders: 2, order_value: 1250, location_off_since: "2026-12-03T05:00:00Z" });
     expect(body[0]).toMatchObject({ name: '<img src=x onerror="window.__xss=1">', lat: null, lng: null, order_value: 0, location_off_since: null });
+    expect(body[0]).toMatchObject({ location_mismatch: false }); // column missing on an older database reads as false
   });
 
   it("no officer has a location: 200 with null positions", async () => {

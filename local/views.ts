@@ -1,10 +1,13 @@
 // Computed views: rebuilt from the base tables before every request, never persisted.
 // Mirrors 008_employee_view.sql (employee_today_v) and 005_record_visit.sql (visits_v).
 import type { FakeState, Row } from "../tests/fake-supabase/handler.ts";
-import { istDateOf } from "../demo/data.ts";
+import { haversineM, istDateOf } from "../demo/data.ts";
 
 const IST_MS = 330 * 60_000;
 const OFF_AFTER_MS = 300_000;
+const MISMATCH_WINDOW_MS = 600_000;
+const MISMATCH_PAIR_MS = 120_000;
+const MISMATCH_M = 200;
 
 export const VIEW_TABLES = ["employee_today_v", "visits_v"] as const;
 
@@ -31,6 +34,20 @@ export function rebuildViews(state: FakeState, now: Date): void {
     const prev = lastPing.get(p.officer_id);
     if (!prev || ms(p.recorded_at) >= ms(prev.recorded_at)) lastPing.set(p.officer_id, p);
   }
+
+  // 014 location_mismatch: in the last 10 minutes a web and an app ping within 120 s of each other and over 200 m apart.
+  const recent = new Map<unknown, { web: Row[]; app: Row[] }>();
+  for (const p of t("location_pings")) {
+    if (now.getTime() - ms(p.recorded_at) > MISMATCH_WINDOW_MS) continue;
+    const e = recent.get(p.officer_id) ?? { web: [], app: [] };
+    (p.source === "app" ? e.app : e.web).push(p);
+    recent.set(p.officer_id, e);
+  }
+  const mismatch = (officer: unknown) => {
+    const e = recent.get(officer);
+    const ll = (r: Row) => ({ lat: Number(r.lat), lng: Number(r.lng) });
+    return !!e && e.web.some((w) => e.app.some((a) => Math.abs(ms(w.recorded_at) - ms(a.recorded_at)) <= MISMATCH_PAIR_MS && haversineM(ll(w), ll(a)) > MISMATCH_M));
+  };
 
   state.tables.employee_today_v = t("profiles")
     .filter((p) => p.role === "officer")
@@ -63,6 +80,7 @@ export function rebuildViews(state: FakeState, now: Date): void {
         last_seen: lp?.recorded_at ?? null,
         status: !a ? "not_checked_in" : a.work_ended_at ? "finished" : a.work_started_at ? "working" : "checked_in",
         location_off_since: off ? (lp?.recorded_at ?? a?.work_started_at ?? null) : null,
+        location_mismatch: mismatch(p.id),
       };
     });
 

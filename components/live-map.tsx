@@ -65,13 +65,15 @@ function popup(r: LiveRow): HTMLElement {
   b.textContent = r.name;
   const seen = document.createElement("div");
   seen.textContent = r.location_off_since ? `Location off since ${istTime(new Date(r.location_off_since))} IST` : seenText(r);
+  const mismatch = document.createElement("div");
+  mismatch.textContent = r.location_mismatch ? "Location mismatch: phone and browser disagree" : "";
   const tally = document.createElement("div");
   tally.textContent = `Visits ${r.visits} · Orders ${r.orders}`;
   const a = document.createElement("a");
   a.href = `/routes?${new URLSearchParams({ officer: r.id, date: istToday() }).toString().replaceAll("+", "%20")}`; // %20, not +, for spaces
   a.textContent = "View route";
   a.className = "fa-route-link block py-2 font-semibold !text-[#0f6a2f] underline";
-  root.append(b, seen, tally, a);
+  root.append(b, seen, ...(r.location_mismatch ? [mismatch] : []), tally, a);
   return root;
 }
 
@@ -242,6 +244,7 @@ export function LiveMap({ initial }: { initial: LiveRow[] | null }) {
                   <span className="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
                     <span className="rounded-full bg-muted px-2 py-0.5 text-foreground">{LABEL[r.status] ?? r.status}</span>
                     {r.location_off_since ? <span className="rounded-full bg-[#fbe4e4] px-2 py-0.5 text-[#8f1d1d]">Location off</span> : null}
+                    {r.location_mismatch ? <span className="rounded-full bg-[#fbe4e4] px-2 py-0.5 text-[#8f1d1d]">Location mismatch</span> : null}
                   </span>
                 </button>
               </li>
