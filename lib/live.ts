@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { istToday } from "@/lib/ist";
 
 export type LiveRow = {
   id: string;
@@ -45,17 +44,12 @@ async function load(db: SupabaseClient): Promise<LiveRow[] | null> {
       .eq("active", true)
       .order("full_name", { ascending: true })
       .abortSignal(AbortSignal.timeout(5000)),
-    db
-      .from("visits")
-      .select("attendance_id,order_value")
-      .eq("outcome", "order")
-      .gte("created_at", new Date(`${istToday()}T00:00:00+05:30`).toISOString())
-      .abortSignal(AbortSignal.timeout(5000)),
+    db.rpc("order_totals_today").abortSignal(AbortSignal.timeout(5000)),
   ]);
   if (view.error || orders.error) return null;
   const value = new Map<string, number>();
-  for (const o of (orders.data ?? []) as { attendance_id: string; order_value: number | null }[]) {
-    value.set(o.attendance_id, (value.get(o.attendance_id) ?? 0) + (Number(o.order_value) || 0));
+  for (const o of (orders.data ?? []) as { officer_id: string; order_value: number | null }[]) {
+    value.set(o.officer_id, Number(o.order_value) || 0);
   }
   return ((view.data ?? []) as ViewRow[]).map((r) => ({
     id: r.id,
@@ -67,6 +61,6 @@ async function load(db: SupabaseClient): Promise<LiveRow[] | null> {
     visits: r.visits_today,
     orders: r.orders_today,
     location_off_since: r.location_off_since,
-    order_value: r.attendance_id ? (value.get(r.attendance_id) ?? 0) : 0,
+    order_value: value.get(r.id) ?? 0,
   }));
 }
