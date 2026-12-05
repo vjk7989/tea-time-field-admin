@@ -14,10 +14,13 @@ export function startServer(port = FAKE_PORT) {
   const fake = createFake();
   // Canned RPC responses set over HTTP (POST /__fake/rpc-stub/<name> with {result} or {error:{message}}).
   // They survive /__fake/reset so specs can register them once in beforeAll.
-  const stubs = new Map<string, Stub>();
-  const register = (name: string, stub: Stub) =>
+  // Several specs may stub the same RPC for different users at once (parallel workers): keep one stub per (name, user).
+  const stubs = new Map<string, Map<string, Stub>>();
+  const register = (name: string) =>
     fake.rpc(name, (args, ctx) => {
-      if (stub.user && ctx.user?.id !== stub.user) throw new Error("not_stubbed");
+      const byUser = stubs.get(name);
+      const stub = byUser?.get(ctx.user?.id ?? "") ?? byUser?.get("");
+      if (!stub) throw new Error("not_stubbed");
       const bad = stub.errorsFor?.values[String(args[stub.errorsFor.arg])];
       if (bad) throw new Error(bad);
       if (stub.error) throw new Error(stub.error.message ?? "stub_error");
@@ -61,7 +64,7 @@ export function startServer(port = FAKE_PORT) {
         } else if (route === "/__fake/reset" && req.method === "POST") {
           fake.reset();
           registerRpcs();
-          for (const [name, stub] of stubs) register(name, stub);
+          for (const name of stubs.keys()) register(name);
           res.writeHead(204).end();
         } else if (route.startsWith("/__fake/rpc-stub/") && req.method === "POST") {
           const name = route.slice("/__fake/rpc-stub/".length);
@@ -70,8 +73,9 @@ export function startServer(port = FAKE_PORT) {
             return;
           }
           const stub = JSON.parse(body.toString("utf8") || "{}");
-          stubs.set(name, stub);
-          register(name, stub);
+          if (!stubs.has(name)) stubs.set(name, new Map());
+          stubs.get(name)!.set(typeof stub.user === "string" ? stub.user : "", stub);
+          register(name);
           res.writeHead(204).end();
         } else {
           res.writeHead(404).end();
