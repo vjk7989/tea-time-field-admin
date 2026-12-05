@@ -145,6 +145,14 @@ describe("GEMINI_FAKE_URL guard", () => {
     delete process.env.E2E;
     expect(await urlOf()).toMatch(/^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.5-flash:generateContent$/);
   });
+  it("is refused on Cloud Run even with E2E=1", async () => {
+    vi.stubEnv("PUBLIC_ORIGIN", "http://localhost:3000");
+    vi.stubEnv("GEMINI_FAKE_URL", "http://127.0.0.1:9/fake");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("E2E", "1");
+    vi.stubEnv("K_SERVICE", "admin");
+    await expect(urlOf()).rejects.toThrow("Cloud Run");
+  });
   it("is used in production when E2E=1, and outside production", async () => {
     vi.stubEnv("PUBLIC_ORIGIN", "http://localhost:3000");
     vi.stubEnv("GEMINI_FAKE_URL", "http://127.0.0.1:9/fake");

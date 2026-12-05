@@ -44,6 +44,9 @@ import type { LiveRow } from "@/lib/live";
 
 const ALLOWED = ["id", "name", "lat", "lng", "last_seen", "status", "visits", "orders", "location_off_since", "order_value"].sort();
 const ATT = "00000000-0000-4000-8000-0000000e7c01";
+/** Stand-in for the admin RPC order_totals_today (013): the IST-day cut is tested in tests/pg/test_reports_live.py. */
+const totals = (fake: ReturnType<typeof createFake>, rows: { officer_id: string; order_value: number | null }[]) =>
+  fake.rpc("order_totals_today", () => rows);
 const view = (o: Record<string, unknown>) => ({
   active: true,
   attendance_id: null,
@@ -72,6 +75,7 @@ async function client(role: "admin" | "officer" | null, opts: { active?: boolean
     fake.state.tables.profiles = [{ id: u.id, username: `edge${n}`, full_name: "Edge", role, hq: null, active: opts.active ?? true }];
     await db.auth.signInWithPassword({ email: u.email, password: "pw-good" });
   }
+  totals(fake, []);
   return { fake, db, id };
 }
 
@@ -224,41 +228,33 @@ describe("/api/live body", () => {
     expect(JSON.parse(text)[0]).toMatchObject({ lat: null, lng: null });
   });
 
-  it("order value counts only today's (IST) orders: 23:59:59 IST yesterday is out, 00:00:00 IST today is in", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-02T20:00:00Z")); // 01:30 IST on 3 Dec
+  it("order value is the RPC's per-officer total, passed through unchanged", async () => {
     const { fake, db } = await client("admin");
     current = db;
     fake.state.tables.employee_today_v = [view({ id: "a", full_name: "A", attendance_id: ATT, status: "working" })];
-    fake.state.tables.visits = [
-      { attendance_id: ATT, outcome: "order", order_value: 1000, created_at: "2026-12-02T18:29:59.000Z" },
-      { attendance_id: ATT, outcome: "order", order_value: 250, created_at: "2026-12-02T18:30:00.000Z" },
-      { attendance_id: ATT, outcome: "order", order_value: 5, created_at: "2026-12-02T19:59:00.000Z" },
-    ];
+    totals(fake, [{ officer_id: "a", order_value: 255 }]); // IST day boundaries are cut in SQL (tests/pg)
     const body = (await (await GET()).json()) as LiveRow[];
     expect(body[0]!.order_value).toBe(255);
   });
 
-  it("paise survive the sum; null, non-order and other officers' visits add nothing", async () => {
+  it("paise survive; null total and officers without a total give 0, unknown officers are ignored", async () => {
     const { fake, db } = await client("admin");
     current = db;
-    const other = "00000000-0000-4000-8000-0000000e7c02";
-    const t = new Date().toISOString();
     fake.state.tables.employee_today_v = [
       view({ id: "a", full_name: "A", attendance_id: ATT, status: "working" }),
       view({ id: "b", full_name: "B", attendance_id: null }),
+      view({ id: "c", full_name: "C" }),
     ];
-    fake.state.tables.visits = [
-      { attendance_id: ATT, outcome: "order", order_value: 100.5, created_at: t },
-      { attendance_id: ATT, outcome: "order", order_value: 200.25, created_at: t },
-      { attendance_id: ATT, outcome: "order", order_value: null, created_at: t },
-      { attendance_id: ATT, outcome: "not_converted", order_value: 999, created_at: t },
-      { attendance_id: other, outcome: "order", order_value: 7000, created_at: t },
-      { attendance_id: null, outcome: "order", order_value: 50, created_at: t },
-    ];
+    totals(fake, [
+      { officer_id: "a", order_value: 300.75 },
+      { officer_id: "c", order_value: null },
+      { officer_id: "zzz", order_value: 7000 },
+    ]);
     const body = (await (await GET()).json()) as LiveRow[];
     expect(body.find((r) => r.id === "a")!.order_value).toBeCloseTo(300.75, 2);
     expect(body.find((r) => r.id === "b")!.order_value).toBe(0);
+    expect(body.find((r) => r.id === "c")!.order_value).toBe(0);
+    expect(body).toHaveLength(3);
   });
 
   it("duplicate names come back as separate rows", async () => {
@@ -286,10 +282,10 @@ describe("/api/live upstream failure", () => {
     await unavailable(await GET());
   });
 
-  it("a PostgREST error on visits gives 503", async () => {
+  it("a PostgREST error on the order totals RPC gives 503", async () => {
     const { fake, db } = await client("admin");
     current = db;
-    for (let i = 0; i < 5; i++) fake.failNext("/rest/v1/visits", { status: 503 }); // postgrest-js retries GETs on 503
+    for (let i = 0; i < 5; i++) fake.failNext("/rest/v1/rpc/order_totals_today", { status: 503 }); // postgrest-js retries GETs on 503
     await unavailable(await GET());
   });
 
@@ -606,7 +602,7 @@ describe("LiveMap markup", () => {
     expect(kpiText(m, "Visits today")).toBe("11");
     expect(kpiText(m, "Orders today")).toBe("5");
     expect(kpiText(m, "Value today")).toBe(formatInr(1234567.75));
-    expect(kpiText(m, "Value today")!.replace(/\s/g, "")).toBe("₹12,34,568");
+    expect(kpiText(m, "Value today")!.replace(/\s/g, "")).toBe("₹12,34,567.75");
     expect(kpiText(m, "Location off")).toBe("1");
 
     // A poll returns different data: the rows handed to setRows produce matching KPIs.

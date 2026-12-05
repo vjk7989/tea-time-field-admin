@@ -58,6 +58,10 @@ describe("deploy workflow", () => {
     expect(wf).toMatch(/workflow_dispatch:/);
     expect(wf).toMatch(/"admin-v\*"/);
   });
+  it("deploys through the production environment, manual runs from main only", () => {
+    expect(wf).toMatch(/^ {4}environment: production$/m);
+    expect(wf).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'/m);
+  });
   it("pins every action by 40-hex SHA and uses WIF, no key file", () => {
     const uses = [...wf.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]!);
     expect(uses.length).toBe(3);

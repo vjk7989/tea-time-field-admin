@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { istDate, istTime, istToday } from "@/lib/ist";
+import { formatInr } from "@/lib/money";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 86_400_000;
@@ -84,7 +85,7 @@ export type ReportRow = {
 };
 
 const time = (iso: string | null) => (iso ? istTime(new Date(iso)) : "—");
-export const inr = (n: number | null | undefined) => (n == null ? "—" : `₹${new Intl.NumberFormat("en-IN").format(n)}`);
+export const inr = (n: number | null | undefined) => (n == null ? "—" : formatInr(n));
 /** 0 is real data; only null/undefined is "—". */
 const km = (n: number | null | undefined) => (n == null ? "—" : `${n} km`);
 const count = (n: number | null | undefined) => (n == null ? "—" : String(n));

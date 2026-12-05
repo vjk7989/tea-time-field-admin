@@ -10,6 +10,9 @@ vi.mock("@/lib/supabase/server", () => ({ createSupabase: async () => current })
 import { GET } from "@/app/api/live/route";
 
 const ATT = "00000000-0000-4000-8000-0000000007c1";
+/** Stand-in for the admin RPC order_totals_today (013): the IST-day sum itself is tested in tests/pg. */
+const totals = (fake: ReturnType<typeof createFake>, rows: { officer_id: string; order_value: number | null }[]) =>
+  fake.rpc("order_totals_today", () => rows);
 const view = (o: Record<string, unknown>) => ({
   active: true,
   attendance_id: null,
@@ -34,6 +37,7 @@ async function client(role: "admin" | "officer" | null, n: number) {
     fake.state.tables.profiles = [{ id: u.id, username: `u${n}`, full_name: "Test", role, active: true }];
     await db.auth.signInWithPassword({ email: u.email, password: "pw-good" });
   }
+  totals(fake, []);
   return { fake, db };
 }
 
@@ -62,11 +66,7 @@ describe("GET /api/live", () => {
       view({ id: "a", full_name: '<img src=x onerror="window.__xss=1">' }),
       view({ id: "c", full_name: "Gone", active: false }),
     ];
-    t.visits = [
-      { attendance_id: ATT, outcome: "order", order_value: 900, created_at: new Date().toISOString() },
-      { attendance_id: ATT, outcome: "order", order_value: 350, created_at: new Date().toISOString() },
-      { attendance_id: ATT, outcome: "not_converted", order_value: null, created_at: new Date().toISOString() },
-    ];
+    totals(fake, [{ officer_id: "b", order_value: 1250 }]);
     const res = await GET();
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");

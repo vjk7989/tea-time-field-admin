@@ -168,8 +168,8 @@ describe("parity with field lib/crypto.ts (§2.8: identical copy that adds maskP
   );
   it.skipIf(!sibling)("maskPhone is the only addition (appended after phoneHash)", () => {
     const admin = lf(source);
+    expect(admin).toMatch(/^export \{ normalizePhone \};$/m); // re-exported from lib/phone.ts, as in the field copy
     expect(admin.match(/export function \w+/g)).toEqual([
-      "export function normalizePhone",
       "export function encryptPhone",
       "export function decryptPhone",
       "export function phoneHash",

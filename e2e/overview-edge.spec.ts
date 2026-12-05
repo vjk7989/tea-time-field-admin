@@ -234,14 +234,14 @@ test("KPIs equal the sums and follow a poll that changes the data", async ({ pag
   await expect(kpi(page, "Working")).toHaveText("1");
   await expect(kpi(page, "Visits today")).toHaveText("11");
   await expect(kpi(page, "Orders today")).toHaveText("5");
-  await expect(kpi(page, "Value today")).toHaveText("₹12,34,568");
+  await expect(kpi(page, "Value today")).toHaveText("₹12,34,567.75");
   await expect(kpi(page, "Location off")).toHaveText("1");
   await pollOnce(page, seen, 20_000);
   await expect(kpi(page, "Checked in")).toHaveText("2");
   await expect(kpi(page, "Working")).toHaveText("2");
   await expect(kpi(page, "Visits today")).toHaveText("10");
   await expect(kpi(page, "Orders today")).toHaveText("5");
-  await expect(kpi(page, "Value today")).toHaveText("₹1,501"); // 1500.50 rounds half up
+  await expect(kpi(page, "Value today")).toHaveText("₹1,500.50");
   await expect(kpi(page, "Location off")).toHaveText("0");
   await expect(page.getByRole("list").getByRole("button")).toHaveCount(2);
 });
