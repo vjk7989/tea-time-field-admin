@@ -29,9 +29,9 @@ const OFFICER = "00000000-0000-4000-8000-000000000a02";
 const ADMIN_ID = "00000000-0000-4000-8000-000000000a01";
 const V1 = "00000000-0000-4000-8000-0000000000c1";
 const V2 = "00000000-0000-4000-8000-0000000000c2";
-const PHOTO = "visit-photos/off/2026-12-03/e1.jpg";
-const PHOTO2 = "visit-photos/off/2026-12-03/e2.jpg";
-const AUDIO = "visit-audio/off/2026-12-03/e1.webm";
+const PHOTO = "visit-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000003-0000-4000-8000-000000000000.jpg";
+const PHOTO2 = "visit-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000004-0000-4000-8000-000000000000.jpg";
+const AUDIO = "visit-audio/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000003-0000-4000-8000-000000000000.webm";
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 
 const visit = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -217,8 +217,8 @@ describe("AC3/AC4 detail: ids, photos, signed URLs, voice note", () => {
     expect(v!.photos.map((p) => p.missing)).toEqual([true, false, true]);
     const banner = v!.photos[1]!;
     if (banner.missing) throw new Error("unreachable");
-    expect(banner.url).toContain("e1.jpg");
-    expect(banner.url).not.toContain("e2.jpg");
+    expect(banner.url).toContain("00000003-0000-4000-8000-000000000000.jpg");
+    expect(banner.url).not.toContain("00000004-0000-4000-8000-000000000000.jpg");
   });
   it("signed URLs use the sign endpoint for 600 s, never the public object URL", async () => {
     const { fake, db } = await setup([visit(V1, { audio_path: AUDIO })], [photo(V1, "shop_front"), photo(V1, "shop_banner", { path: PHOTO2 }), photo(V1, "shop_selfie")]);
@@ -233,7 +233,7 @@ describe("AC3/AC4 detail: ids, photos, signed URLs, voice note", () => {
     for (const c of fake.calls.filter((x) => x.path.includes("/object/sign/"))) expect((c.body as { expiresIn: number }).expiresIn).toBe(600);
   });
   it("a missing storage object shows 'Photo unavailable' (url null) but keeps meta and checks", async () => {
-    const { db } = await setup([visit(V1)], [photo(V1, "shop_front", { path: "visit-photos/off/2026-12-03/gone.jpg" })]);
+    const { db } = await setup([visit(V1)], [photo(V1, "shop_front", { path: "visit-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000005-0000-4000-8000-000000000000.jpg" })]);
     const front = (await loadVisit(db, V1))!.photos[0]!;
     if (front.missing) throw new Error("unreachable");
     expect(front.url).toBeNull();
@@ -244,15 +244,15 @@ describe("AC3/AC4 detail: ids, photos, signed URLs, voice note", () => {
       [visit(V1)],
       [
         photo(V1, "shop_front", { path: "nobucket.jpg" }),
-        photo(V1, "shop_banner", { path: "/visit-photos/off/2026-12-03/e1.jpg" }),
-        photo(V1, "shop_selfie", { path: "visit-photos/../visit-audio/off/2026-12-03/e1.webm" }),
+        photo(V1, "shop_banner", { path: "/visit-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000003-0000-4000-8000-000000000000.jpg" }),
+        photo(V1, "shop_selfie", { path: "visit-photos/../visit-audio/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000003-0000-4000-8000-000000000000.webm" }),
       ],
     );
     const v = await loadVisit(db, V1);
     expect(v!.photos.map((p) => (p.missing ? "missing" : p.url))).toEqual([null, null, null]);
   });
   it("voice note: a missing object or no audio_path yields no audio URL", async () => {
-    const { db } = await setup([visit(V1, { audio_path: "visit-audio/off/2026-12-03/gone.webm" }), visit(V2)], []);
+    const { db } = await setup([visit(V1, { audio_path: "visit-audio/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000005-0000-4000-8000-000000000000.webm" }), visit(V2)], []);
     expect((await loadVisit(db, V1))!.audioUrl).toBeNull();
     expect((await loadVisit(db, V2))!.audioUrl).toBeNull();
   });
@@ -276,7 +276,7 @@ describe("AC3/AC4 detail: ids, photos, signed URLs, voice note", () => {
   });
   it("signed URLs are never logged", async () => {
     const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
-    const { db } = await setup([visit(V1, { audio_path: AUDIO })], [photo(V1, "shop_front"), photo(V1, "shop_banner", { path: "visit-photos/off/gone.jpg" })]);
+    const { db } = await setup([visit(V1, { audio_path: AUDIO })], [photo(V1, "shop_front"), photo(V1, "shop_banner", { path: "visit-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/gone.jpg" })]);
     await loadVisit(db, V1);
     const out = spies.flatMap((s) => s.mock.calls.flat().map(String)).join("\n");
     expect(out).not.toMatch(/token=|object\/sign/);

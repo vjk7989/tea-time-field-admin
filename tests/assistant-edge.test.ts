@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND");
   },
 }));
-vi.mock("@/lib/auth", () => ({ requireAdmin: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ requireAdmin: vi.fn(), assertSameOrigin: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabase: vi.fn() }));
 vi.mock("@/lib/assistant", async (orig) => {
   const actual = await orig<typeof import("@/lib/assistant")>();

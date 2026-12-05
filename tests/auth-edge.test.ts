@@ -564,25 +564,28 @@ describe("attemptLogin rate-limit boundaries (§2.7)", () => {
   const tooMany = { ok: false, error: expect.stringMatching(/^Too many attempts, try again in \d+ min$/) };
 
   it("username: the 5th failure is still 'wrong', the 6th is blocked with retryAfter 600 s / 10 min", async () => {
+    const ip = freshIp();
     const name = uniq("ghost.");
-    for (let i = 0; i < 5; i++) expect(await attemptLogin(db(), { username: name, password: "x", ip: freshIp() })).toEqual({ ok: false, error: MSG_WRONG });
-    const r = await attemptLogin(db(), { username: name, password: "x", ip: freshIp() });
+    for (let i = 0; i < 5; i++) expect(await attemptLogin(db(), { username: name, password: "x", ip })).toEqual({ ok: false, error: MSG_WRONG });
+    const r = await attemptLogin(db(), { username: name, password: "x", ip });
     expect(r).toEqual({ ok: false, error: "Too many attempts, try again in 10 min", retryAfter: 600 });
   });
 
   it("username key is case and whitespace insensitive", async () => {
+    const ip = freshIp();
     const name = uniq("ghost.");
-    for (const v of [name, name.toUpperCase(), ` ${name}`, `${name} `, `\t${name.toUpperCase()}\n`]) await attemptLogin(db(), { username: v, password: "x", ip: freshIp() });
-    expect(await attemptLogin(db(), { username: name, password: "x", ip: freshIp() })).toMatchObject(tooMany);
+    for (const v of [name, name.toUpperCase(), ` ${name}`, `${name} `, `\t${name.toUpperCase()}\n`]) await attemptLogin(db(), { username: v, password: "x", ip });
+    expect(await attemptLogin(db(), { username: name, password: "x", ip })).toMatchObject(tooMany);
   });
 
   it("4 failures then a success: allowed, and the username count starts again from zero", async () => {
+    const ip = freshIp();
     const name = uniq("asha.");
     addAdmin(name);
-    for (let i = 0; i < 4; i++) await attemptLogin(db(), { username: name, password: "bad", ip: freshIp() });
-    expect(await attemptLogin(db(), { username: name, password: "pw-good", ip: freshIp() })).toEqual({ ok: true });
-    for (let i = 0; i < 5; i++) expect(await attemptLogin(db(), { username: name, password: "bad", ip: freshIp() })).toEqual({ ok: false, error: MSG_WRONG });
-    expect(await attemptLogin(db(), { username: name, password: "bad", ip: freshIp() })).toMatchObject(tooMany);
+    for (let i = 0; i < 4; i++) await attemptLogin(db(), { username: name, password: "bad", ip });
+    expect(await attemptLogin(db(), { username: name, password: "pw-good", ip })).toEqual({ ok: true });
+    for (let i = 0; i < 5; i++) expect(await attemptLogin(db(), { username: name, password: "bad", ip })).toEqual({ ok: false, error: MSG_WRONG });
+    expect(await attemptLogin(db(), { username: name, password: "bad", ip })).toMatchObject(tooMany);
   });
 
   it("IP: the 20th failure is still 'wrong', the 21st blocks even a correct admin password; another IP is unaffected", async () => {
@@ -604,10 +607,9 @@ describe("attemptLogin rate-limit boundaries (§2.7)", () => {
 
   it("a username-blocked attempt does not consume the IP's budget", async () => {
     const locked = uniq("ghost.");
-    for (let i = 0; i < 5; i++) await attemptLogin(db(), { username: locked, password: "x", ip: freshIp() });
     const ip = freshIp();
-    for (let i = 0; i < 10; i++) await attemptLogin(db(), { username: locked, password: "x", ip });
-    for (let i = 0; i < 20; i++) expect(await attemptLogin(db(), { username: uniq("ghost."), password: "x", ip })).toEqual({ ok: false, error: MSG_WRONG });
+    for (let i = 0; i < 15; i++) await attemptLogin(db(), { username: locked, password: "x", ip });
+    for (let i = 0; i < 15; i++) expect(await attemptLogin(db(), { username: uniq("ghost."), password: "x", ip })).toEqual({ ok: false, error: MSG_WRONG });
     expect(await attemptLogin(db(), { username: uniq("ghost."), password: "x", ip })).toMatchObject(tooMany);
   });
 
@@ -625,8 +627,9 @@ describe("attemptLogin rate-limit boundaries (§2.7)", () => {
   });
 
   it("concurrency: 12 parallel wrong guesses on one username → exactly 5 'wrong', 7 blocked", async () => {
+    const ip = freshIp();
     const name = uniq("ghost.");
-    const rs = await Promise.all(Array.from({ length: 12 }, () => attemptLogin(db(), { username: name, password: "x", ip: freshIp() })));
+    const rs = await Promise.all(Array.from({ length: 12 }, () => attemptLogin(db(), { username: name, password: "x", ip })));
     expect(rs.filter((r) => !r.ok && r.error === MSG_WRONG)).toHaveLength(5);
     expect(rs.filter((r) => !r.ok && r.error.startsWith("Too many"))).toHaveLength(7);
   });
@@ -639,17 +642,18 @@ describe("attemptLogin rate-limit boundaries (§2.7)", () => {
   });
 
   it("sliding window: blocked at 9:59 with '1 min', allowed again after 10 min", async () => {
+    const ip = freshIp();
     vi.useFakeTimers({ toFake: ["Date"] });
     const t0 = new Date("2026-12-03T10:00:00Z").getTime();
     vi.setSystemTime(t0);
     const name = uniq("ghost.");
-    for (let i = 0; i < 5; i++) await attemptLogin(db(), { username: name, password: "x", ip: freshIp() });
+    for (let i = 0; i < 5; i++) await attemptLogin(db(), { username: name, password: "x", ip });
     vi.setSystemTime(t0 + 9 * 60_000 + 1_000);
-    expect(await attemptLogin(db(), { username: name, password: "x", ip: freshIp() })).toEqual({ ok: false, error: "Too many attempts, try again in 1 min", retryAfter: 59 });
+    expect(await attemptLogin(db(), { username: name, password: "x", ip })).toEqual({ ok: false, error: "Too many attempts, try again in 1 min", retryAfter: 59 });
     vi.setSystemTime(t0 + 8 * 60_000);
-    expect(await attemptLogin(db(), { username: name, password: "x", ip: freshIp() })).toMatchObject({ error: "Too many attempts, try again in 2 min", retryAfter: 120 });
+    expect(await attemptLogin(db(), { username: name, password: "x", ip })).toMatchObject({ error: "Too many attempts, try again in 2 min", retryAfter: 120 });
     vi.setSystemTime(t0 + 10 * 60_000 + 1);
-    expect(await attemptLogin(db(), { username: name, password: "x", ip: freshIp() })).toEqual({ ok: false, error: MSG_WRONG });
+    expect(await attemptLogin(db(), { username: name, password: "x", ip })).toEqual({ ok: false, error: MSG_WRONG });
   });
 
   it("username length boundaries: 3 and 30 chars sign in, 2 and 31 are generic 'wrong' even with the right password", async () => {

@@ -57,7 +57,7 @@ export async function attemptLogin(
   input: { username: string; password: string; ip: string },
 ): Promise<LoginResult> {
   const username = input.username.trim().toLowerCase();
-  const key = username.slice(0, 64);
+  const key = `${username.slice(0, 64)}|${input.ip}`;
   const valid = USERNAME_RE.test(username) && input.password.length >= 1 && input.password.length <= 128;
 
   // Count the attempt up front (so concurrent guesses cannot slip past); undo it unless it was a failure.

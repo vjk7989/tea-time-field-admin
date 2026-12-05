@@ -47,6 +47,7 @@ export type Env = z.infer<ReturnType<typeof build>>;
 /** Validates process.env. The error names the variables, never their values. */
 export function env(source: Record<string, string | undefined> = process.env): Env {
   const prod = source.NODE_ENV === "production";
+  if (source.K_SERVICE && (source.E2E || source.GEMINI_FAKE_URL)) throw new Error("Invalid env: E2E/GEMINI_FAKE_URL on Cloud Run");
   const r = build().safeParse(source);
   if (r.success && prod && !r.data.PUBLIC_ORIGIN) throw new Error("Missing or invalid env: PUBLIC_ORIGIN");
   if (r.success && r.data.GEMINI_API_KEY && !r.data.GEMINI_MODEL) throw new Error("Missing or invalid env: GEMINI_MODEL");
