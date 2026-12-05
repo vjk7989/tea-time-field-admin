@@ -64,7 +64,7 @@ test("real data: 4 charts, en-IN values, no sideways scroll, axe clean, no CSP v
   await expect(page.getByText(fmt(sumValue), { exact: true })).toBeVisible();
   // officer table: lakh-style grouping, inactive officer present, zero-order conversion is 0.0%
   const table = page.getByRole("table", { name: undefined }).filter({ hasText: "Conversion" }).first();
-  await expect(table.getByRole("row", { name: /Karthik Subramanian/ })).toContainText("₹12,34,568");
+  await expect(table.getByRole("row", { name: /Karthik Subramanian/ })).toContainText("₹12,34,567.50");
   await expect(table.getByRole("row", { name: /Arjun Reddy/ })).toContainText("₹25,00,000");
   await expect(table.getByRole("row", { name: /Suresh Nair/ })).toContainText("0.0%");
   await expect(table.getByRole("row", { name: /Arjun Reddy/ })).toContainText("50.0%");

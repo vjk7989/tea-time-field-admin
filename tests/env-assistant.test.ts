@@ -20,6 +20,10 @@ describe("assistant env", () => {
     expect(() => env(base)).not.toThrow();
     expect(assistantEnabled(base)).toBe(false);
   });
+  it("refuses E2E or GEMINI_FAKE_URL on Cloud Run", () => {
+    expect(() => env({ ...base, K_SERVICE: "admin", E2E: "1" })).toThrow("Cloud Run");
+    expect(() => env({ ...base, K_SERVICE: "admin", GEMINI_FAKE_URL: "http://127.0.0.1:9" })).toThrow("Cloud Run");
+  });
   it("is on with a key and a valid model", () => {
     expect(assistantEnabled({ ...base, GEMINI_API_KEY: KEY, GEMINI_MODEL: "gemini-2.5-flash" })).toBe(true);
   });

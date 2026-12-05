@@ -62,16 +62,21 @@ test.beforeAll(async ({}, info) => {
   const p = info.project.name;
   const day = dayFor(p);
   const at = (hhmm: string, d = day) => new Date(`${d}T${hhmm}:00+05:30`).toISOString();
-  const folder = `${OFFICER}/${day}/${p}`;
-  const okPhoto = `visit-photos/${folder}/ok.jpg`;
+  // Signed paths must match visit-photos/<uuid>/<date>/<uuid>.jpg (visit-audio/... .webm); the ids here are per-project and only name objects.
+  const folder = `${OFFICER}/${day}`;
+  const okPhoto = `visit-photos/${folder}/${idFor(p, 0x51)}.jpg`;
+  const missingPhoto = `visit-photos/${folder}/${idFor(p, 0x52)}.jpg`; // valid shape, not in storage
+  const goneAudio = `visit-audio/${folder}/${idFor(p, 0x53)}.webm`; // valid shape, not in storage
+  const offPatternPhoto = `visit-photos/${folder}/${p}/ok.jpg`; // exists in storage, but is off the allowlist
   await upload(okPhoto, "image/jpeg");
+  await upload(offPatternPhoto, "image/jpeg");
   const base = {
     officer_id: OFFICER, officer_name: "Meenakshi Sundaram", work_date: day, area: "Adyar", outcome: "order", order_value: 820,
     order_notes: null, not_converted_reason: null, audio_path: null, lat: 13.0067, lng: 80.2573,
   };
   await insert("visits_v", [
     { ...base, id: idFor(p, 1), created_at: at("09:05"), shop_name: XSS_SHOP, shopkeeper_name: XSS_KEEPER, order_notes: XSS_NOTES, phone_enc: encrypt(PHONE),
-      audio_path: `visit-audio/${folder}/gone.webm` },
+      audio_path: goneAudio },
     { ...base, id: idFor(p, 2), created_at: at("09:40"), shop_name: "Thangam Provision Store, Velachery", shopkeeper_name: "Thangaraj", phone_enc: tamper(encrypt(PHONE_TAMPERED)),
       outcome: "not_converted", order_value: null, not_converted_reason: "Owner away" },
     { ...base, id: idFor(p, 3), created_at: at("10:10"), shop_name: "Nithya Agencies, Guindy", shopkeeper_name: "Nithyanandan", phone_enc: encrypt("6380011223"),
@@ -83,10 +88,10 @@ test.beforeAll(async ({}, info) => {
   });
   await insert("photos", [
     photo(idFor(p, 1), "shop_front", { ping_distance_m: 500 }),
-    photo(idFor(p, 1), "shop_banner", { path: `visit-photos/${folder}/missing.jpg`, ping_distance_m: 501 }),
+    photo(idFor(p, 1), "shop_banner", { path: missingPhoto, ping_distance_m: 501 }),
     photo(idFor(p, 1), "shop_selfie", { ping_distance_m: null }),
     photo(idFor(p, 2), "shop_front"),
-    photo(idFor(p, 3), "shop_front"),
+    photo(idFor(p, 3), "shop_front", { path: offPatternPhoto }),
   ]);
 
   const big = bigDayFor(p);
@@ -224,6 +229,15 @@ test.describe("detail drawer and page", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("tbody tr", { hasText: "Kanaka Durga Stores" }).getByText("Location check failed")).toBeVisible();
     await expect(page.getByText("Location check failed")).toHaveCount(1);
+  });
+
+  test("an off-pattern photo path that exists in storage is shown as unavailable", async ({ page }, info) => {
+    const p = info.project.name;
+    await loginAs(page);
+    await page.goto(`/visits/${idFor(p, 3)}`);
+    await expect(page.getByRole("heading", { name: "Nithya Agencies, Guindy", level: 1 })).toBeVisible();
+    await expect(page.getByText("Photo unavailable")).toHaveCount(1);
+    expect(await page.locator("img[src*='/storage/v1/object/sign/']").count()).toBe(0);
   });
 
   test("direct navigation renders the full page; soft navigation renders the drawer; reload turns the drawer into the page", async ({ page }, info) => {

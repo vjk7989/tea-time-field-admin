@@ -177,13 +177,16 @@ export function pingCheck(d: number | null): Check {
   return { ok: true, text: `matches tracked location (${Math.round(d)} m)` };
 }
 
+const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const MEDIA_PATH = new RegExp(`^(visit-photos/${UUID}/[0-9]{4}-[0-9]{2}-[0-9]{2}/${UUID}[.]jpg|visit-audio/${UUID}/[0-9]{4}-[0-9]{2}-[0-9]{2}/${UUID}[.](webm|m4a))$`);
+
 /** `<bucket>/<name>` paths to signed URLs (600 s). URLs are never logged. */
 async function signAll(db: SupabaseClient, paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const byBucket = new Map<string, string[]>();
   for (const p of paths) {
+    if (!MEDIA_PATH.test(p)) continue;
     const i = p.indexOf("/");
-    if (i < 1) continue;
     const b = p.slice(0, i);
     byBucket.set(b, [...(byBucket.get(b) ?? []), p.slice(i + 1)]);
   }

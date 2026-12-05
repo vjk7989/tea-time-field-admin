@@ -87,6 +87,12 @@ Custom domain (optional): `gcloud beta run domain-mappings create --service fa-a
 
 Smoke test after deploy: `curl -sI $URL/login` returns 200 with the security headers (`Strict-Transport-Security`, `Cache-Control: no-store`); log in as an admin account and open the dashboard.
 
+Operator notes:
+
+- The deploy job uses the GitHub environment `production`. In the repo settings (Environments > production) add required reviewers, or the gate does nothing. Manual runs are limited to `main`.
+- Never raise Cloud Run `--max-instances` above 1 without first moving the in-memory rate limits (`lib/security.ts`) to a shared store; with more instances each one keeps its own counters.
+- After applying the migrations, check that pg_cron has the `fa-auto-reports` job: `select jobname, schedule from cron.job;`. Without pg_cron the migration only raises a notice and the 9 PM auto reports never run.
+
 ## Live setup
 
 The assistant is off when `GEMINI_API_KEY` or `GEMINI_MODEL` is unset or blank. Both secrets are mapped, so both must exist in Secret Manager before the first deploy. To leave the assistant off, store a single space as the value of each (blank values are treated as unset). Never set `E2E` or `GEMINI_FAKE_URL` in production. Creating the first admin user, the database migrations and the real Gemini key are covered in T6.1 (live setup).

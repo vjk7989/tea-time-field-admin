@@ -137,7 +137,7 @@ describe("loadReports edges", () => {
       row({ summary: { ...fullSummary, order_value: 100000 } }),
       row({ summary: { ...fullSummary, order_value: 99999 } }),
     ]);
-    expect(rows.map((r) => r.value)).toEqual(["₹1,23,45,67,89,012", "₹12,34,567.5", "₹99,999", "₹1,00,000", "₹99,999"]);
+    expect(rows.map((r) => r.value)).toEqual(["₹1,23,45,67,89,012", "₹12,34,567.50", "₹99,999", "₹1,00,000", "₹99,999"]);
     expect(rows[2]!.visits).toBe("12");
   });
   it("inr: null/undefined dash, en-IN grouping at the lakh and crore boundaries", () => {

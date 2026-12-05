@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { formatInr as formatMoney } from "@/lib/money";
 
 export type BarItem = { label: string; value: number };
 export type LinePoint = { x: string; y: number };
@@ -13,9 +14,8 @@ export function conversion(orders: unknown, visits: unknown): number {
   return v === 0 ? 0 : safe(orders) / v;
 }
 
-const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const COUNT = new Intl.NumberFormat("en-IN");
-export const formatInr = (n: unknown): string => INR.format(safe(n));
+export const formatInr = (n: unknown): string => formatMoney(safe(n));
 export const formatCount = (n: unknown): string => COUNT.format(safe(n));
 export const formatPercent = (n: unknown): string => `${(safe(n) * 100).toFixed(1)}%`;
 

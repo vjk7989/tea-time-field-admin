@@ -25,8 +25,8 @@ const TODAY = "2026-12-03";
 const OFFICER = "00000000-0000-4000-8000-000000000a02";
 const V1 = "00000000-0000-4000-8000-0000000000b1";
 const V2 = "00000000-0000-4000-8000-0000000000b2";
-const PHOTO = "visit-photos/off/2026-12-03/p1.jpg";
-const AUDIO = "visit-audio/off/2026-12-03/a1.webm";
+const PHOTO = "visit-photos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000001-0000-4000-8000-000000000000.jpg";
+const AUDIO = "visit-audio/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/2026-12-03/00000002-0000-4000-8000-000000000000.webm";
 
 const visit = (id: string, extra: Record<string, unknown> = {}) => ({
   id, officer_id: OFFICER, officer_name: "Karthik Subramanian", work_date: TODAY, created_at: "2026-12-03T04:00:00Z",
@@ -121,6 +121,10 @@ describe("loadVisit", () => {
     const { db } = await setup([visit(V1)], []);
     for (const id of ["../../x", "x", "", "00000000-0000-4000-8000-0000000000ff"]) expect(await loadVisit(db, id)).toBeNull();
     expect(isVisitId(V1)).toBe(true);
+  });
+  it("does not sign a path outside the allowlist", async () => {
+    const { db } = await setup([visit(V1)], [photo(V1, "shop_front", { path: "checkin-selfies/x/y.jpg" })]);
+    expect((await loadVisit(db, V1))!.photos[0]).toMatchObject({ url: null });
   });
   it("signs photo and audio URLs for 600 s, shows the full phone and labels the missing slot", async () => {
     const { fake, db } = await setup([visit(V1, { audio_path: AUDIO })], [photo(V1, "shop_front"), photo(V1, "shop_selfie", { path: PHOTO, distance_from_shop_m: 150, ping_distance_m: 2400 })]);

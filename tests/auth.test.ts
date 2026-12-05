@@ -149,8 +149,9 @@ describe("login rate limits", () => {
   it("blocks the 6th attempt per username, even for a non-existent one, with minutes to wait", async () => {
     const { db } = setup();
     const name = uniq("ghost.");
-    for (let i = 0; i < 5; i++) expect(await login(db, name, "x", uniq("10.2.0."))).toEqual({ ok: false, error: MSG_WRONG });
-    const r = await login(db, name, "x", uniq("10.2.0."));
+    const ip = uniq("10.2.0.");
+    for (let i = 0; i < 5; i++) expect(await login(db, name, "x", ip)).toEqual({ ok: false, error: MSG_WRONG });
+    const r = await login(db, name, "x", ip);
     expect(r).toMatchObject({ ok: false, error: "Too many attempts, try again in 10 min" });
     expect((r as { retryAfter: number }).retryAfter).toBeGreaterThan(0);
   });
@@ -159,8 +160,10 @@ describe("login rate limits", () => {
     const { fake, db } = setup();
     const name = uniq("asha.");
     account(fake, name);
-    for (let i = 0; i < 5; i++) await login(db, name, "bad", uniq("10.3.0."));
-    expect(await login(db, name, "pw-good", uniq("10.3.0."))).toMatchObject({ ok: false, error: expect.stringContaining("Too many attempts") });
+    const ip = uniq("10.3.0.");
+    for (let i = 0; i < 5; i++) await login(db, name, "bad", ip);
+    expect(await login(db, name, "pw-good", ip)).toMatchObject({ ok: false, error: expect.stringContaining("Too many attempts") });
+    expect(await login(db, name, "pw-good", uniq("10.3.0."))).toEqual({ ok: true }); // another IP is not locked out
   });
 
   it("blocks the 21st failure per IP across usernames", async () => {
