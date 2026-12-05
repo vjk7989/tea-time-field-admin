@@ -531,7 +531,7 @@ describe("role: only ever officer, only in app_metadata", () => {
     const fd = form({ password: "Brand-new-pw-1", role: "admin", app_metadata: '{"role":"admin"}', ban_duration: "none", email: "x@y.z" });
     fake.calls.length = 0;
     expect((await actions.resetPassword(o.id, fd))?.ok).toBe(true);
-    expect(adminCalls().map((c) => c.body)).toEqual([{ password: "Brand-new-pw-1" }]);
+    expect(adminCalls().map((c) => c.body)).toEqual([{ password: "Brand-new-pw-1" }, { ban_duration: "876000h" }, { ban_duration: "none" }]); // password, then sign-out everywhere (ban + restore)
     expect(o.app_metadata).toEqual({ role: "officer" });
   });
 
