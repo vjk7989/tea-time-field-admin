@@ -120,3 +120,25 @@ def test_order_totals_today(world, admin_conn, session):
     a = session("authenticated", ADMIN_R)
     rows = dict(a.q("select officer_id::text, order_value from public.order_totals_today()"))
     assert float(rows[h]) == 3000
+
+
+def test_order_totals_today_ist_day_boundaries(world, admin_conn, session):
+    """23:59:59 IST yesterday is out, 00:00:00 IST today is in (the day is cut in SQL, not in the route)."""
+    b = str(uuid.uuid4())
+    add_user(admin_conn, b, "fx_bound")
+    shop = admin_conn.execute(
+        "insert into public.shops (name, shopkeeper_name, phone_enc, phone_hash, created_at)"
+        " values ('S', 'K', 'enc', %s, '2000-01-01 00:00+00') returning id", (uuid.uuid4().hex * 2,)).fetchone()[0]
+    today = admin_conn.execute("select public.ist_today()::text").fetchone()[0]
+    yday = admin_conn.execute("select (public.ist_today() - 1)::text").fetchone()[0]
+    for day, ts, value in ((yday, f"{yday} 23:59:59", 1000), (today, f"{today} 00:00:00", 250)):
+        att = admin_conn.execute(
+            "insert into public.attendance (officer_id, work_date, beat, distributor_name)"
+            " values (%s, %s::date, 'b', 'd') returning id", (b, day)).fetchone()[0]
+        admin_conn.execute(
+            "insert into public.visits (attendance_id, client_key, shop_id, officer_id, outcome, order_notes,"
+            " order_value, created_at) values (%s, gen_random_uuid(), %s, %s, 'order', 'n', %s,"
+            " %s::timestamp at time zone 'Asia/Kolkata')", (att, shop, b, value, ts))
+    a = session("authenticated", ADMIN_R)
+    rows = dict(a.q("select officer_id::text, order_value from public.order_totals_today()"))
+    assert float(rows[b]) == 250
