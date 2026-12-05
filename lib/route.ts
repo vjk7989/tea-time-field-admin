@@ -40,6 +40,7 @@ export type RouteResult =
   | { kind: "choose" }
   | { kind: "window"; date: string }
   | { kind: "not_checked_in"; date: string }
+  | { kind: "error" }
   | { kind: "ok"; data: RouteData };
 
 export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID_RE.test(v);
@@ -158,16 +159,18 @@ export function buildRoute(input: {
 export async function loadRoute(db: SupabaseClient, officer: unknown, date: unknown, now: Date = new Date()): Promise<RouteResult> {
   if (!isUuid(officer)) return { kind: "choose" };
   officer = officer.toLowerCase();
-  const { data: prof } = await db.from("profiles").select("id,full_name,role").eq("id", officer).eq("role", "officer").maybeSingle();
+  const { data: prof, error: profErr } = await db.from("profiles").select("id,full_name,role").eq("id", officer).eq("role", "officer").maybeSingle();
+  if (profErr) return { kind: "error" };
   if (!prof) return { kind: "choose" };
   if (checkDate(date, now) !== "ok") return { kind: "window", date: typeof date === "string" ? date : "" };
   const day = date as string;
-  const { data: att } = await db
+  const { data: att, error: attErr } = await db
     .from("attendance")
     .select("id,checked_in_at,checkin_lat,checkin_lng,work_started_at,work_ended_at")
     .eq("officer_id", officer)
     .eq("work_date", day)
     .maybeSingle();
+  if (attErr) return { kind: "error" };
   if (!att) return { kind: "not_checked_in", date: day };
   const a = att as AttRow;
   const [pings, visits] = await Promise.all([
@@ -185,11 +188,14 @@ export async function loadRoute(db: SupabaseClient, officer: unknown, date: unkn
       .eq("attendance_id", a.id)
       .order("created_at", { ascending: true }),
   ]);
+  if (pings.error || visits.error) return { kind: "error" };
   const pingRows = ((pings.data ?? []) as PingRow[]);
   const truncated = pingRows.length > PING_LIMIT;
   const vrows = (visits.data ?? []) as VisitRow[];
   const ids = [...new Set(vrows.map((v) => v.shop_id))];
-  const shops = ids.length ? ((await db.from("shops").select("id,name,lat,lng").in("id", ids)).data ?? []) : [];
+  const shopsRes = ids.length ? await db.from("shops").select("id,name,lat,lng").in("id", ids) : null;
+  if (shopsRes?.error) return { kind: "error" };
+  const shops = shopsRes?.data ?? [];
   return {
     kind: "ok",
     data: buildRoute({

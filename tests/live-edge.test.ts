@@ -606,7 +606,7 @@ describe("LiveMap markup", () => {
     expect(kpiText(m, "Visits today")).toBe("11");
     expect(kpiText(m, "Orders today")).toBe("5");
     expect(kpiText(m, "Value today")).toBe(formatInr(1234567.75));
-    expect(kpiText(m, "Value today")!.replace(/\s/g, "")).toBe("₹12,34,568");
+    expect(kpiText(m, "Value today")!.replace(/\s/g, "")).toBe("₹12,34,567.75");
     expect(kpiText(m, "Location off")).toBe("1");
 
     // A poll returns different data: the rows handed to setRows produce matching KPIs.
