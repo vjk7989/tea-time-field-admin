@@ -24,13 +24,26 @@ export function startServer(port = FAKE_PORT) {
       return stub.result;
     });
   // Stand-in for public.set_officer_active (002): admin only, officers only.
-  const registerRpcs = () =>
+  const registerRpcs = () => {
+    registerOrderTotals();
     fake.rpc("set_officer_active", (args, { user }) => {
       if (user?.app_metadata.role !== "admin") throw new Error("not_admin");
       const row = (fake.state.tables.profiles ?? []).find((r) => r.id === args.p_id && r.role === "officer");
       if (!row) throw new Error("not_found");
       row.active = args.p_active === true;
     });
+  };
+  // Stand-in for public.order_totals_today (013): sums seeded order visits per officer (visits are matched to officers by attendance_id).
+  const registerOrderTotals = () => fake.rpc("order_totals_today", (_args, { user }) => {
+    if (user?.app_metadata.role !== "admin") throw new Error("not_admin");
+    const officerOf = new Map((fake.state.tables.employee_today_v ?? []).map((v) => [v.attendance_id, v.id]));
+    const sums = new Map<unknown, number>();
+    for (const v of fake.state.tables.visits ?? []) {
+      const officer = v.officer_id ?? officerOf.get(v.attendance_id);
+      if (v.outcome === "order" && officer) sums.set(officer, (sums.get(officer) ?? 0) + (Number(v.order_value) || 0));
+    }
+    return [...sums].map(([officer_id, order_value]) => ({ officer_id, order_value }));
+  });
   registerRpcs();
   const server = createServer(async (req, res) => {
     try {
