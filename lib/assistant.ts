@@ -80,6 +80,7 @@ export const conversations = new Conversations();
 
 // ---------- number check ----------
 const NUM_RE = /₹\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?%|(?:(?<![\w.])-)?\d[\d,]*(?:\.\d+)?/g;
+const WORD_NUM = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const key = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const HHMM = /^\d{2}:\d{2}$/;
@@ -103,23 +104,23 @@ function collect(v: unknown, set: Set<string>, k = ""): void {
   else if (typeof v === "object" && v !== null) for (const [kk, x] of Object.entries(v)) collect(x, set, kk);
 }
 
-function numbersIn(text: string): { value: number; strict: boolean }[] {
+function numbersIn(text: string): { value: number }[] {
   return (text.match(NUM_RE) ?? []).map((m) => {
     const digits = m.replace(/[^\d.]/g, "");
-    const intPart = digits.split(".")[0] ?? "";
-    return { value: m.startsWith("-") ? -Number(digits) : Number(digits), strict: /[₹%]/.test(m) || intPart.length >= 2 };
+    return { value: m.startsWith("-") ? -Number(digits) : Number(digits) };
   });
 }
 
-/** True when every ₹ amount, percentage and integer of 2+ digits is vouched for by a tool result, formatInr, or the user's message. */
+/** True when every number is vouched for by a tool result, formatInr, or the user's message. */
 export function numbersOk(answer: string, results: unknown[], userMessage: string, today: string): boolean {
   const allowed = new Set<string>();
   for (const r of results) collect(r, allowed);
   for (const n of numbersIn(userMessage)) addNumber(allowed, n.value);
+  for (const w of userMessage.toLowerCase().match(/[a-z]+/g) ?? []) if (WORD_NUM.indexOf(w) > 0) addNumber(allowed, WORD_NUM.indexOf(w));
   // Today vouches only for itself as a whole date phrase, never for its parts.
   const phrases = [today, dmy(today, true), dmy(today, false)];
   const rest = phrases.reduce((t, p) => t.split(p).join(" "), answer);
-  return numbersIn(rest).every((n) => !n.strict || allowed.has(key(n.value)));
+  return numbersIn(rest).every((n) => allowed.has(key(n.value)));
 }
 
 // ---------- deterministic text ----------
@@ -163,8 +164,8 @@ export function summarise(result: Record<string, unknown> | undefined): string {
 /** Window for "Show for all officers" when the model's own sales_summary arguments were not seen. */
 export function windowFromText(msg: string): Record<string, unknown> {
   const t = msg.toLowerCase();
-  const m = /(\d{1,2})\s*months?/.exec(t);
-  if (m) return { months: Number(m[1]) };
+  const m = /\b(\d{1,2}|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*months?/.exec(t);
+  if (m) return { months: Number(m[1]) || Math.max(WORD_NUM.indexOf(m[1]!), 1) };
   if (/last month/.test(t)) return { period: "last_month" };
   if (/this month/.test(t)) return { period: "this_month" };
   if (/yesterday/.test(t)) return { period: "yesterday" };
@@ -230,7 +231,7 @@ async function run(message: string, sid: string, ctx: AnswerCtx, store: Conversa
       if (turn.calls.length === 0) {
         const text = (turn.text ?? "").trim();
         if (results.length === 0) {
-          const needsData = numbersIn(text).some((n) => n.strict);
+          const needsData = numbersIn(text).length > 0;
           const ok = text && (!needsData || numbersOk(text, [], message, ctx.today));
           return finish({ text: ok ? text : MSG_NO_DATA }, contents);
         }
@@ -255,10 +256,11 @@ async function run(message: string, sid: string, ctx: AnswerCtx, store: Conversa
           if (c.name === "sales_summary") lastSalesArgs = c.args;
           if (!intercept && c.name === "resolve_officer") {
             if (r.status === "ambiguous") {
-              const ch = (r.choices as { name: string }[]).slice(0, 5);
+              const ch = (r.choices as { name: string; username: string }[]).slice(0, 5);
+              const label = (x: { name: string; username: string }) => `${safeName(x.name)} (${x.username})`;
               intercept = {
-                text: `Which one did you mean: ${ch.map((x) => safeName(x.name)).join(", ")}?`,
-                choices: ch.map((x) => ({ label: safeName(x.name), text: safeName(x.name) })),
+                text: `Which one did you mean: ${ch.map(label).join(", ")}?`,
+                choices: ch.map((x) => ({ label: label(x), text: x.username })),
               };
             } else if (r.status === "not_found") {
               intercept = {
