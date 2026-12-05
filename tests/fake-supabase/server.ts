@@ -2,7 +2,7 @@
 // /__fake/* are test-only control routes and never part of the app.
 import { createServer } from "node:http";
 import path from "node:path";
-import { createFake } from "./handler.ts";
+import { createFake, type FakeOptions } from "./handler.ts";
 
 export const FAKE_PORT = 54339;
 
@@ -10,8 +10,8 @@ export const FAKE_PORT = 54339;
  *  `errorsFor`: throw `values[args[arg]]` when the call's argument matches, so one stub serves success and error cases at once. */
 type Stub = { result?: unknown; error?: { message?: string }; user?: string; errorsFor?: { arg: string; values: Record<string, string> } };
 
-export function startServer(port = FAKE_PORT) {
-  const fake = createFake();
+export function startServer(port = FAKE_PORT, options: FakeOptions = {}) {
+  const fake = createFake(options);
   // Canned RPC responses set over HTTP (POST /__fake/rpc-stub/<name> with {result} or {error:{message}}).
   // They survive /__fake/reset so specs can register them once in beforeAll.
   // Several specs may stub the same RPC for different users at once (parallel workers): keep one stub per (name, user).

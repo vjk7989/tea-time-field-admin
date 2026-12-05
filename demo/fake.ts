@@ -20,7 +20,7 @@ export function demoState(d: Demo): Pick<FakeState, "users" | "tables" | "storag
     id: p.id,
     email: `${p.username}@${DEMO_EMAIL_DOMAIN}`,
     password: p.role === "admin" ? DEMO_ADMIN_PASSWORD : DEMO_OFFICER_PASSWORD,
-    app_metadata: p.role === "admin" ? { role: "admin" } : {},
+    app_metadata: { role: p.role === "admin" ? "admin" : "officer" },
     user_metadata: { username: p.username, full_name: p.full_name, hq: p.hq ?? "" },
   }));
   const att = new Map(d.attendance.map((a) => [a.id, a]));
