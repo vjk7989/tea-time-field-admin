@@ -283,6 +283,25 @@ describe("resetPassword", () => {
     fake.failNext(`${ADMIN_PATH}/${o.id}`, { status: 500 });
     expect(await actions.resetPassword(o.id, form({ password: "Brand-new-pw-1" }))).toEqual({ ok: false, error: "Something went wrong. Please try again." });
   });
+
+  it("retries the unban once, then tells the admin to use Reactivate", async () => {
+    const o = await officer();
+    const svc = adminAuth();
+    const real = svc.auth.admin.updateUserById.bind(svc.auth.admin);
+    let unbans = 0;
+    vi.spyOn(svc.auth.admin, "updateUserById").mockImplementation(async (id, attrs) => {
+      if (attrs.ban_duration === "none") {
+        unbans++;
+        return { data: { user: null }, error: new Error("boom") } as never;
+      }
+      return real(id, attrs);
+    });
+    expect(await actions.resetPassword(o.id, form({ password: "Brand-new-pw-1" }))).toEqual({
+      ok: false,
+      error: "Password changed, but the account could not be re-enabled. Use Reactivate.",
+    });
+    expect(unbans).toBe(2);
+  });
 });
 
 describe("service-role containment (grep)", () => {

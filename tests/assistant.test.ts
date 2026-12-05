@@ -255,6 +255,12 @@ describe("number check", () => {
     expect(A.windowFromText("sales for three months")).toEqual({ months: 3 });
     expect(A.windowFromText("sales for a month")).toEqual({ months: 1 });
   });
+  it("numbersOk: list markers are exempt, other numbers stay strict", () => {
+    const res = [{ top: [{ name: "Ravi" }] }];
+    expect(A.numbersOk("1. Ravi\n2) Priya\n - 3. Meena", res, "x", TODAY)).toBe(true);
+    expect(A.numbersOk("1. Ravi has 5 officers", res, "x", TODAY)).toBe(false);
+  });
+
   it("numbersOk: dates from results are allowed, names are not", () => {
     expect(A.numbersOk("From 2026-09-04 to 2026-12-03", [{ from: "2026-09-04", to: "2026-12-03" }], "x", TODAY)).toBe(true);
     expect(A.numbersOk("Meena 9999 is great", [{ name: "Meena 9999" }], "x", TODAY)).toBe(false);
