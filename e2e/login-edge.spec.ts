@@ -356,17 +356,32 @@ test.describe("sessions and attacks (desktop only: accounts are mutated)", () =>
     await ctx.close();
   });
 
-  test("username limit: 5th failure is still 'wrong', 6th is blocked even with the right password", async ({ page }) => {
+  test("username limit (username + IP): 5th failure is still 'wrong', 6th from the same IP is blocked even with the right password", async ({ page }) => {
+    await withIp(page.context()); // one IP for the whole test
     await page.goto("/login");
     for (let i = 0; i < 5; i++) {
-      await withIp(page.context()); // a new IP each time: only the username bucket fills
       await failWith(page, "edge.rl1", `bad-${i}`, WRONG);
     }
-    await withIp(page.context());
     await submit(page, "EDGE.RL1", "password");
     await expect(alert(page)).toHaveText("Too many attempts, try again in 10 min");
     await expect(page).toHaveURL(/\/login$/);
     expect(await authCookies(page.context())).toEqual([]);
+  });
+
+  test("username limit (username + IP): after the lockout, the right password from a different IP signs in", async ({ page, browser }) => {
+    await withIp(page.context());
+    await page.goto("/login");
+    for (let i = 0; i < 5; i++) {
+      await failWith(page, "edge.rl3", `bad-${i}`, WRONG);
+    }
+    await submit(page, "edge.rl3", "password");
+    await expect(alert(page)).toHaveText("Too many attempts, try again in 10 min");
+    const ctx = await browser.newContext({ baseURL: BASE });
+    await withIp(ctx);
+    const other = await ctx.newPage();
+    await signIn(other, "edge.rl3");
+    await expect(other).toHaveURL(`${BASE}/`);
+    await ctx.close();
   });
 
   test("username limit: 4 failures then the right password signs in", async ({ page }) => {

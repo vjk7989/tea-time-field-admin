@@ -2,7 +2,7 @@ import { BASE_STATE, seed } from "./helpers";
 
 // Extra accounts for e2e/login-edge.spec.ts. Each is used by one test only (some are mutated: deactivated,
 // role-changed, rate-limited), so they never collide with the shared accounts in helpers.ts.
-const EDGE = ["edge.inact", "edge.role", "edge.victim", "edge.mallory", "edge.enum", "edge.rl1", "edge.rl2", "edge.ipok", "edge.csrf", "edge.tabs", "edge.flags", "edge.shell", "rep.admin"];
+const EDGE = ["edge.inact", "edge.role", "edge.victim", "edge.mallory", "edge.enum", "edge.rl1", "edge.rl2", "edge.rl3", "edge.rl3", "edge.ipok", "edge.csrf", "edge.tabs", "edge.flags", "edge.shell", "rep.admin"];
 const DOMAIN = "users.field-assist.internal";
 const edge = EDGE.map((username, i) => {
   const id = `00000000-0000-4000-8000-0000000e${String(i).padStart(4, "0")}`;
