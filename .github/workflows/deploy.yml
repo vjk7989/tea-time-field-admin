@@ -16,6 +16,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Manual runs only from main; the production environment needs required reviewers (see README).
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/admin-v')
+    environment: production
     runs-on: ubuntu-latest
     steps:
       # Pinned to the release-tag commits (looked up 2026-12-03).
