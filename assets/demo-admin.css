@@ -1,0 +1,3 @@
+/* Admin prototype additions */
+tr[data-gh] a { font-weight: 600; }
+.leaflet-container { font-family: system-ui, sans-serif; }
